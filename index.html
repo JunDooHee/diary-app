@@ -140,7 +140,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="btn pri" id="btnConvert" type="button">손글씨 → 글자로 변환</button>
   </div>
   <div class="side-foot" id="syncNote"></div>
-  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 9 · 달력 점 표시</div>
+  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 10 · 달력 · 연동 보강</div>
 </aside>
 <div class="scrim" id="drawerScrim" hidden></div>
 
@@ -1202,7 +1202,7 @@ function syncDialog(){
       para('다른 기기에서는 첫 화면의 "다른 기기에서 쓰던 일기 가져오기"에 같은 저장소·토큰·비밀번호를 넣으면 연동돼요.')
     ],[
       {label:'연동 끄기',cls:'dng',fn:function(){S.cfg.sync=null;SY.state='off';flush(true);setStatus()}},
-      {label:'지금 맞추기',fn:function(){syncNow().then(function(){syncDialog()});return false}},
+      {label:'지금 맞추기',fn:function(){syncNow().then(function(){if(SY.state!=='pw')syncDialog()});return false}},
       {label:'닫기',cls:'pri'}
     ]);
     return;
