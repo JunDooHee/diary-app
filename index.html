@@ -130,6 +130,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="btn pri" id="btnConvert" type="button">손글씨 → 글자로 변환</button>
   </div>
   <div class="side-foot" id="syncNote"></div>
+  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 5 · 펜슬 선택 방지 + To do 손글씨</div>
 </aside>
 <div class="scrim" id="drawerScrim" hidden></div>
 
@@ -190,6 +191,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #ink,#tink{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-user-drag:none}
 .penmode .sheet,.penmode .sheet *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .penmode #body,.penmode #todoList{pointer-events:none}
+.penmode,body.penmode{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.penmode .stage{-webkit-user-select:none;user-select:none}
 .ly-title{font:700 26px/1.2 var(--hand);border:0;outline:0;background:transparent;color:var(--pink);flex:1;min-width:0;padding:0;margin:0 12px 0 0;border-radius:0;-webkit-appearance:none}
 .sheet-wd{white-space:nowrap}
 .sheet-pg{margin-left:auto;padding-left:12px;font:400 12px var(--ui);color:var(--pmute);text-align:right}
@@ -837,6 +840,7 @@ function applyMode(){
   ['ink','tink'].forEach(function(id){var c=$(id);c.style.pointerEvents=pen?'auto':'none';c.style.touchAction=pen?'none':'auto'});
   $('body').readOnly=pen;
   $('app').classList.toggle('penmode',pen);
+  document.body.classList.toggle('penmode',pen);
   $('mdPen').className='seg-b'+(pen?' on':'');$('mdType').className='seg-b'+(pen?'':' on');
   $('penTools').hidden=!pen;
   try{if(pen){var sel=window.getSelection&&window.getSelection();if(sel&&sel.removeAllRanges)sel.removeAllRanges()}}catch(e){}
