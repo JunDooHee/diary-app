@@ -140,7 +140,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="btn pri" id="btnConvert" type="button">손글씨 → 글자로 변환</button>
   </div>
   <div class="side-foot" id="syncNote"></div>
-  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 11 · 변환 개선</div>
+  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 12 · 언어 선택</div>
 </aside>
 <div class="scrim" id="drawerScrim" hidden></div>
 
@@ -652,7 +652,7 @@ function help(){
    '왼쪽 목록에서 날짜를 누르면 그날 페이지가 펼쳐져요. ‹ › 는 전날·다음날이에요.',
    '종이 아래쪽은 To do예요. 엔터로 다음 줄, 동그란 칸을 누르면 완료 표시가 돼요.',
    '왼쪽 메뉴 아래 "쓰기 방식"에서 ⌨ 타이핑 / ✏ 펜슬을 고르세요. 펜슬 모드에서는 쓴 글씨가 그대로 남고, 저절로 글자로 바뀌지 않아요. 펜·지우개·색·굵기·되돌리기도 거기 있어요.',
-   '손글씨를 글자로 바꾸고 싶을 때만 "손글씨 → 글자로 변환"을 누르세요. 한글과 영어를 알아서 구분해요. 손글씨는 인식이 틀릴 수 있어서, 바꾸기 전에 미리보기에서 고칠 수 있어요. 변환은 이 기기 안에서만 처리돼요.',
+   '손글씨를 글자로 바꾸고 싶을 때만 "손글씨 → 글자로 변환"을 누르세요. 변환할 때 한글·영어·섞임 중 고르면 그 언어로 읽어요. 손글씨는 인식이 틀릴 수 있어서, 바꾸기 전에 미리보기에서 고칠 수 있어요. 변환은 이 기기 안에서만 처리돼요.',
    'PDF 저장은 지금 보는 날짜 한 장(길면 이어지는 장도, 날짜는 같게)을 파일로 만들어요.',
    '5분 동안 아무것도 안 하면 저절로 잠겨요. 다시 열 때 비밀번호가 필요해요.',
    '아이폰·아이패드 설치: Safari로 열고 공유 버튼 ▸ "홈 화면에 추가". 맥·윈도우: 크롬/엣지 주소창 오른쪽 "설치" 버튼.',
@@ -1070,14 +1070,15 @@ function getWorker(say,lang){
   return P.workers[lang];
 }
 /* 한 줄씩 읽는다. 한글+영어, 영어 전용 두 가지로 읽어 더 자신 있는 쪽을 고른다. */
-function recognize(ink,say){
-  var lines=splitLines(ink),out=[],i=0;
-  return Promise.all([getWorker(say,'kor+eng'),getWorker(say,'eng')]).then(function(ws){
+function recognize(ink,say,lang){
+  var lines=splitLines(ink),out=[],i=0,single=(lang==='kor'||lang==='eng');
+  return Promise.all(single?[getWorker(say,lang)]:[getWorker(say,'kor+eng'),getWorker(say,'eng')]).then(function(ws){
     function next(){
       if(i>=lines.length)return Promise.resolve();
       var ln=lines[i++];say&&say('글씨를 읽는 중… '+i+'/'+lines.length+'줄');
       var mi=1e9,ma=0;ln.forEach(function(st){for(var j=1;j<st.p.length;j+=2){mi=Math.min(mi,st.p[j]);ma=Math.max(ma,st.p[j])}});
       var k=Math.max(1.2,Math.min(5,90/Math.max(ma-mi,30))),img=inkImage(ln,k,true);
+      if(single)return ws[0].recognize(img).then(function(a){out.push((a.data.text||'').trim().replace(/\s+/g,' '))}).then(next);
       return ws[0].recognize(img).then(function(a){
         return ws[1].recognize(img).then(function(b){
           var ta=(a.data.text||'').trim(),tb=(b.data.text||'').trim(),pick=ta;
@@ -1090,6 +1091,18 @@ function recognize(ink,say){
   }).then(function(){return out.join('\n').trim()});
 }
 function convertInk(){
+  var tg0=inkList('body').length||inkList('todo').length;
+  if(!tg0){dialog('변환할 손글씨가 없어요',[para('✏ 펜슬로 먼저 글씨를 써 주세요.')],[{label:'닫기',cls:'pri'}]);return}
+  var last='';try{last=localStorage.getItem('diary.ui.ocrlang')||''}catch(e){}
+  var go=function(l){try{localStorage.setItem('diary.ui.ocrlang',l)}catch(e){}closeDlg();convertInk2(l)};
+  dialog('어떤 글씨인가요?',[para('고른 언어로 읽으면 더 정확해요.')],[
+    {label:'취소'},
+    {label:'🇺🇸 영어',cls:last==='eng'?'pri':'',fn:function(){go('eng');return false}},
+    {label:'🇰🇷 한글',cls:last==='kor'?'pri':'',fn:function(){go('kor');return false}},
+    {label:'한글+영어 섞임',cls:(last==='mix'||!last)?'pri':'',fn:function(){go('mix');return false}}
+  ]);
+}
+function convertInk2(lang){
   var tg=[],bi=inkList('body').slice(),ti=inkList('todo').slice();
   if(bi.length)tg.push({k:'body',ink:bi,label:isL()?'가사':'본문'});
   if(ti.length)tg.push({k:'todo',ink:ti,label:'할 일 (한 줄 = 한 항목)'});
@@ -1100,7 +1113,7 @@ function convertInk(){
   var chain=Promise.resolve();
   tg.forEach(function(t,i){chain=chain.then(function(){
     if(P.tok!==tok)return;
-    return recognize(t.ink,function(m){if(P.tok===tok)msg.textContent=(tg.length>1?t.label.split(' ')[0]+' · ':'')+m}).then(function(x){t.text=x});
+    return recognize(t.ink,function(m){if(P.tok===tok)msg.textContent=(tg.length>1?t.label.split(' ')[0]+' · ':'')+m},lang).then(function(x){t.text=x});
   })});
   chain.then(function(){
     if(P.tok!==tok)return;P.tok=null;
