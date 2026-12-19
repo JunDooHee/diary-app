@@ -80,7 +80,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #rbar button{width:54px;min-height:54px;margin:2px 0;border:1px solid transparent;border-radius:10px;background:none;color:var(--ink);font-size:20px;line-height:1.1;padding:4px 0;-webkit-user-select:none;user-select:none}
 #rbar button small{display:block;font-size:10px;color:var(--mute);margin-top:2px}
 #rbar button.on{background:rgba(47,93,98,.2);border-color:var(--acc)}
-#body.erasing{caret-color:transparent}
+#body.erasing{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;caret-color:transparent}
 #rbar{touch-action:none;-webkit-touch-callout:none}
 #rbar button:disabled{opacity:.35}
 .mon{font:500 12px var(--ui);color:var(--mute);padding:14px 10px 4px;letter-spacing:.04em}
@@ -149,7 +149,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="btn pri" id="btnConvert" type="button">손글씨 → 글자로 변환</button>
   </div>
   <div class="side-foot" id="syncNote"></div>
-  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 21 · 회전·키보드 안정화</div>
+  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 22 · 21버전 오류 되돌림(지우개)</div>
 </aside>
 <div class="scrim" id="drawerScrim" hidden></div>
 <div id="rbar" hidden aria-label="필기 도구">
@@ -512,7 +512,7 @@ function fit(){
   var min=Math.max(8*32,Math.round((pageH*(ly?0.95:0.75)-head)/32)*32);
   var ib=Math.max(inkBottom(),P.extra||0);if(ib)min=Math.max(min,Math.ceil((ib+64)/32)*32);
   var mz=$('measure');if(!mz){mz=document.createElement('textarea');mz.id='measure';mz.setAttribute('aria-hidden','true');mz.tabIndex=-1;mz.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden;height:0;overflow:hidden;border:0;resize:none;box-sizing:border-box';document.body.appendChild(mz)}
-  var cs=getComputedStyle(ta);mz.style.width=ta.offsetWidth+'px';mz.style.font=cs.font;mz.style.padding=cs.padding;mz.style.wordBreak=cs.wordBreak;mz.style.overflowWrap=cs.overflowWrap;mz.style.letterSpacing=cs.letterSpacing;mz.value=ta.value;
+  var cs=getComputedStyle(ta);mz.style.width=ta.offsetWidth+'px';['fontFamily','fontSize','fontWeight','fontStyle','lineHeight','letterSpacing','wordSpacing','paddingTop','paddingRight','paddingBottom','paddingLeft','wordBreak','overflowWrap','whiteSpace','textIndent'].forEach(function(k){mz.style[k]=cs[k]});mz.value=ta.value;
   var h=Math.max(min,Math.ceil((mz.scrollHeight+4)/32)*32);
   if(ta.style.height!==h+'px'){ta.style.height=h+'px';stage.scrollTop=st}
   var n=1,lines=Math.ceil(h/32);
@@ -1159,7 +1159,7 @@ function rbarUI(){
   $('rbLasso').className=(m==='pen'&&P.tool==='lasso')?'on':'';
   var ta=$('body'),hasSel=m==='scr'&&ta.selectionStart!==ta.selectionEnd&&document.activeElement===ta;
   $('rbDel').hidden=!((m==='pen'&&P.sel)||hasSel);
-  var er=(m==='scr'&&P.tool==='erase');ta.readOnly=false;ta.disabled=(m==='pen');ta.classList.toggle('erasing',er);$('rbKey').hidden=m!=='scr';
+  var er=(m==='scr'&&P.tool==='erase');if(er&&document.activeElement===ta){try{ta.blur()}catch(e){}}ta.readOnly=er;ta.disabled=(m==='pen')||er;ta.classList.toggle('erasing',er);$('rbKey').hidden=m!=='scr';
   ['ink','tink'].forEach(function(id){var c=$(id),on=(m==='pen')||(er&&id==='ink');c.style.pointerEvents=on?'auto':'none';c.style.touchAction=on?'none':'auto'});
   if(m==='pen'){var pk=pageKey();$('rbUndo').disabled=!P.hist.some(function(e){return e.pk===pk});$('rbRedo').disabled=!P.redo.some(function(e){return e.pk===pk})}
   else{thSync();$('rbUndo').disabled=!TH.ops.length;$('rbRedo').disabled=!TH.redo.length}
@@ -1607,7 +1607,10 @@ function setH(){ /* 화면 높이는 CSS(100%)에 맡긴다. 키보드·회전 �
     document.documentElement.style.setProperty('--vvh',Math.round(vv.height)+'px')}
   if(kb<40&&(window.scrollY||window.pageYOffset||document.documentElement.scrollTop)){try{window.scrollTo(0,0)}catch(e){}}
 }
-function onViewport(){setH();if(P.er){P.er=null;P.scrErase=null;redrawLayer('body')}if(S.ctx)fit()}
+var lastVW=window.innerWidth||0;
+function onViewport(force){setH();var w=window.innerWidth; /* 키보드가 열리고 닫히는 건 무시. 가로/세로가 바뀔 때만 다시 맞춘다 */
+  if(force!==true&&w===lastVW)return;lastVW=w;
+  if(P.er){P.er=null;P.scrErase=null;redrawLayer('body')}if(S.ctx)fit()}
 function showLock(mode){
   var setup=mode==='setup';
   $('app').hidden=true;$('lock').hidden=false;
@@ -1720,7 +1723,7 @@ function wire(){
   });
   window.addEventListener('pagehide',flush);
   window.addEventListener('resize',onViewport);
-  window.addEventListener('orientationchange',function(){[100,350,800].forEach(function(t){setTimeout(onViewport,t)})});
+  window.addEventListener('orientationchange',function(){[100,350,800].forEach(function(t){setTimeout(function(){onViewport(t===100)},t)})});
   if(window.visualViewport){window.visualViewport.addEventListener('resize',setH);window.visualViewport.addEventListener('scroll',setH)}
   document.addEventListener('focusout',function(){setTimeout(setH,300)});
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){if(S.ctx)fit()});
