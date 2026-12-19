@@ -149,7 +149,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="btn pri" id="btnConvert" type="button">손글씨 → 글자로 변환</button>
   </div>
   <div class="side-foot" id="syncNote"></div>
-  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 17 · 지우개·되돌리기 수정</div>
+  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 18 · 지우개 한 글자</div>
 </aside>
 <div class="scrim" id="drawerScrim" hidden></div>
 <div id="rbar" hidden aria-label="필기 도구">
@@ -1161,12 +1161,10 @@ function charIndexAt(ta,x,y){
   }
   document.body.removeChild(m);return res;
 }
-function eraseWordAt(ta,x,y){
+function eraseWordAt(ta,x,y){ /* 펜슬이 닿은 글자 하나만 지운다 */
   var i=charIndexAt(ta,x,y);if(i<0)return;var v=ta.value;
-  if(/\s/.test(v.charAt(i)))return;
-  var a=i,b=i+1;while(a>0&&!/\s/.test(v.charAt(a-1)))a--;while(b<v.length&&!/\s/.test(v.charAt(b)))b++;
-  if(v.charAt(b)===' ')b++;
-  ta.value=v.slice(0,a)+v.slice(b);ta.dispatchEvent(new Event('input',{bubbles:true}));thPush();
+  if(v.charAt(i)==='\n')return;
+  ta.value=v.slice(0,i)+v.slice(i+1);ta.dispatchEvent(new Event('input',{bubbles:true}));thPush();
 }
 function wireRbar(){
   $('rbPen').addEventListener('click',function(){P.tool='pen';P.sel=null;redrawInk();toolUI()});
@@ -1202,7 +1200,7 @@ function wireRbar(){
   $('body').addEventListener('pointerdown',function(ev){
     if(P.mode!=='scr'||ev.pointerType!=='pen')return;
     var t=$('body'),row=rowOfY(t,ev.clientY);
-    if(P.tool==='erase'){ /* 지우개: 펜슬이 닿은 낱말 하나만 지운다. 글은 써지지 않고 화면도 선택되지 않는다 */
+    if(P.tool==='erase'){ /* 지우개: 펜슬이 닿은 글자 하나만 지운다. 글은 써지지 않고 화면도 선택되지 않는다 */
       ev.preventDefault();ev.stopPropagation();P.scrErase=ev.pointerId;try{t.setPointerCapture(ev.pointerId)}catch(e){}
       eraseWordAt(t,ev.clientX,ev.clientY);return;
     }
