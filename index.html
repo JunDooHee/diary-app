@@ -77,6 +77,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .cal-d.dot:after{content:"";position:absolute;left:50%;bottom:5px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--acc)}
 #rbar{position:fixed;right:8px;top:var(--vvc,50%);max-height:calc(var(--vvh,100vh) - 16px);overflow-y:auto;-webkit-transform:translateY(-50%);transform:translateY(-50%);z-index:60;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;background:var(--chrome);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 #rbar[hidden]{display:none}
+.app.rbar-on .stage{padding-right:86px}
+@media (min-width:700px){.stage{padding-right:86px}} /* 넓은 화면은 늘 비워 둔다: 모드를 바꿔도 종이 폭이 그대로라 손글씨가 줄에서 어긋나지 않음 */
 #rbar button{width:54px;min-height:54px;margin:2px 0;border:1px solid transparent;border-radius:10px;background:none;color:var(--ink);font-size:20px;line-height:1.1;padding:4px 0;-webkit-user-select:none;user-select:none}
 #rbar button small{display:block;font-size:10px;color:var(--mute);margin-top:2px}
 #rbar button.on{background:rgba(47,93,98,.2);border-color:var(--acc)}
@@ -149,7 +151,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="btn pri" id="btnConvert" type="button">손글씨 → 글자로 변환</button>
   </div>
   <div class="side-foot" id="syncNote"></div>
-  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 23 · 펜 닿는 줄·줄바꿈 복구</div>
+  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 24 · 선택 도구·줄바꿈·도구막대 보호</div>
 </aside>
 <div class="scrim" id="drawerScrim" hidden></div>
 <div id="rbar" hidden aria-label="필기 도구">
@@ -934,6 +936,7 @@ function redrawLayer(layer){
   if(P.lasso&&P.layer===layer&&P.lasso.length>=4){g.beginPath();g.moveTo(P.lasso[0]*u,P.lasso[1]*u);for(var li=2;li<P.lasso.length;li+=2)g.lineTo(P.lasso[li]*u,P.lasso[li+1]*u);g.stroke()}
   if(P.sel&&P.sel.layer===layer){var b=P.sel.box;g.fillStyle='rgba(47,125,134,.10)';g.fillRect(b[0]*u,b[1]*u,(b[2]-b[0])*u,(b[3]-b[1])*u);g.strokeRect(b[0]*u,b[1]*u,(b[2]-b[0])*u,(b[3]-b[1])*u)}
   g.restore();
+  if(layer==='body'&&window.tselDraw)window.tselDraw();
 }
 function redrawInk(){redrawLayer('body');redrawLayer('todo')}
 function updateConvertBtn(){var b=$('btnConvert');if(b)b.disabled=!(inkList('body').length||inkList('todo').length)}
@@ -945,7 +948,7 @@ function applyMode(){
   document.body.classList.toggle('penmode',pen);
   $('mdPen').className='seg-b'+(pen?' on':'');$('mdType').className='seg-b'+(P.mode==='type'?' on':'');$('mdScr').className='seg-b'+(P.mode==='scr'?' on':'');$('scrNote').hidden=P.mode!=='scr';
   $('penTools').hidden=!pen;
-  if(!pen){P.sel=null;P.lasso=null;P.mv=null}if(P.mode!=='pen'&&P.tool==='lasso')P.tool='pen'
+  if(!pen){P.sel=null;P.lasso=null;P.mv=null}if(P.mode==='type')P.tool='pen';P.tsel=null;P.tsl=null;P.tmv=null
   rbarUI();
   try{if(pen){var sel=window.getSelection&&window.getSelection();if(sel&&sel.removeAllRanges)sel.removeAllRanges()}}catch(e){}
   try{localStorage.setItem('diary.ui.input',P.mode)}catch(e){}
@@ -1123,6 +1126,7 @@ function thSync(){ /* 글칸의 지금 글과 기록을 맞춘다: 달라진 만
 }
 function thSet(v,caret){ /* 기록 없이 글칸을 바꾸고 저장한다 */
   var ta=$('body');ta.value=v;TH.last=v;
+  if(caret!=null){P.caret=caret;P.caretKey=taKey()}
   if(caret!=null&&document.activeElement===ta){try{ta.setSelectionRange(caret,caret)}catch(e){}}
   ta.dispatchEvent(new Event('input',{bubbles:true}));
 }
@@ -1153,13 +1157,16 @@ function thRedo(){
 }
 function rbarUI(){
   var m=P.mode,show=m==='pen'||m==='scr';var rb=$('rbar');if(!rb)return;
-  rb.hidden=!show;if(!show){$('body').readOnly=false;$('body').classList.remove('erasing');return}
+  rb.hidden=!show;if(!show){if($('app').classList.contains('rbar-on')){$('app').classList.remove('rbar-on');if(S.ctx)setTimeout(function(){fit();redrawInk()},0)}$('body').readOnly=false;$('body').classList.remove('erasing');return}
   $('rbPen').className=P.tool==='pen'?'on':'';
   $('rbErase').className=P.tool==='erase'?'on':'';
-  $('rbLasso').className=(m==='pen'&&P.tool==='lasso')?'on':'';
-  var ta=$('body'),hasSel=m==='scr'&&ta.selectionStart!==ta.selectionEnd&&document.activeElement===ta;
-  $('rbDel').hidden=!((m==='pen'&&P.sel)||hasSel);
-  var er=(m==='scr'&&P.tool==='erase');if(er&&document.activeElement===ta){try{ta.blur()}catch(e){}}ta.readOnly=er;ta.disabled=(m==='pen')||er;ta.classList.toggle('erasing',er);$('rbKey').hidden=m!=='scr';
+  $('rbLasso').className=P.tool==='lasso'?'on':'';
+  if(!$('app').classList.contains('rbar-on')){$('app').classList.add('rbar-on');if(S.ctx)setTimeout(function(){fit();redrawInk()},0)}
+  var ta=$('body'),hasSel=m==='scr'&&P.tool==='pen'&&ta.selectionStart!==ta.selectionEnd&&document.activeElement===ta;
+  $('rbDel').hidden=!((m==='pen'&&P.sel)||hasSel||(m==='scr'&&tselOk()));
+  var er=(m==='scr'&&P.tool!=='pen'); /* 지우개·선택 중에는 글칸을 잠가서 스크리블이 글씨를 넣지 못하게 */
+  if(er&&document.activeElement===ta){P.caret=ta.selectionEnd;P.caretKey=taKey();try{ta.blur()}catch(e){}}
+  ta.readOnly=er;ta.disabled=(m==='pen')||er;ta.classList.toggle('erasing',er);$('rbKey').hidden=m!=='scr';
   ['ink','tink'].forEach(function(id){var c=$(id),on=(m==='pen')||(er&&id==='ink');c.style.pointerEvents=on?'auto':'none';c.style.touchAction=on?'none':'auto'});
   if(m==='pen'){var pk=pageKey();$('rbUndo').disabled=!P.hist.some(function(e){return e.pk===pk});$('rbRedo').disabled=!P.redo.some(function(e){return e.pk===pk})}
   else{thSync();$('rbUndo').disabled=!TH.ops.length;$('rbRedo').disabled=!TH.redo.length}
@@ -1240,59 +1247,138 @@ function erEnd(){
   Object.keys(E.hit).map(function(k){return E.hit[k]}).sort(function(a,b){return b.i-a.i}).forEach(function(q){
     var d=v.substr(q.i,q.n);v=v.slice(0,q.i)+v.slice(q.i+q.n);TH.ops.push({pos:q.i,del:d,ins:''});
   });
-  var ta0=$('body'),c0=ta0.selectionStart||0,shift=0;Object.keys(E.hit).forEach(function(k){var q=E.hit[k];if(q.i<c0)shift+=q.n});
+  var c0=getCaret(),shift=0;Object.keys(E.hit).forEach(function(k){var q=E.hit[k];if(q.i<c0)shift+=q.n});
   TH.redo=[];thSet(v,Math.max(0,c0-shift));rbarUI();
 }
+/* ---- 바로변환 공통 ---- */
+function thApply(v,caret){ /* 글을 바꾸고 되돌리기 기록에 남긴다 */
+  var ta=$('body');thSync();ta.value=v;thSync();
+  if(caret!=null&&document.activeElement===ta){try{ta.setSelectionRange(caret,caret)}catch(e){}}
+  ta.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function getCaret(){ /* 글칸이 잠겨 있어도 마지막으로 쓰던 커서 자리를 쓴다 */
+  var ta=$('body'),n=ta.value.length;
+  if(document.activeElement===ta&&ta.selectionEnd!=null)return ta.selectionEnd;
+  if(P.caretKey===taKey()&&P.caret!=null)return Math.min(P.caret,n);
+  return n;
+}
+function focusAt(c){var ta=$('body');try{ta.focus();ta.setSelectionRange(c,c)}catch(e){}P.caret=c;P.caretKey=taKey()}
+/* ---- 바로변환 선택 도구: 펜슬로 글자를 쓸어 고르고, 고른 글을 끌어 옮기거나 지운다 (모두 되돌리기 가능) ---- */
+function tselOk(){var t=P.tsel;return !!(t&&t.key===taKey()&&t.b>t.a&&t.b<=$('body').value.length)}
+function hitChar(rects,x,y){
+  var row=Math.floor(y/rects.lh),best=null,bd=1e9;
+  rects.forEach(function(c){if(c.row!==row||x<c.x-6||x>c.x+c.w+6)return;var d=Math.abs(x-(c.x+c.w/2));if(d<bd){bd=d;best=c}});
+  return best;
+}
+function posAt(rects,x,y){ /* 손가락·펜 위치 → 글자 사이 자리 */
+  var ta=$('body'),row=Math.max(0,Math.floor(y/rects.lh)),inRow=rects.filter(function(c){return c.row===row}),i;
+  if(inRow.length){for(i=0;i<inRow.length;i++)if(x<inRow[i].x+inRow[i].w/2)return inRow[i].i;var l=inRow[inRow.length-1];return l.i+l.n}
+  var mp=rowMap(ta);if(row>=mp.tot)return ta.value.length;var li=lineAtRow(mp,row);return lineStart(mp,li)+mp.lines[li].length;
+}
+function relXY(ev){var r=$('body').getBoundingClientRect();return [ev.clientX-r.left,ev.clientY-r.top]}
+function tselDraw(){
+  if(P.mode!=='scr')return;var a,b;
+  if(P.tsl&&P.tsl.a!=null){a=P.tsl.a;b=P.tsl.b}else if(tselOk()){a=P.tsel.a;b=P.tsel.b}else if(!P.tmv)return;
+  var c=$('ink'),g=c.getContext('2d'),cr=c.getBoundingClientRect(),tr=$('body').getBoundingClientRect(),ox=tr.left-cr.left,oy=tr.top-cr.top,R=charRects($('body')),lh=R.lh;
+  g.save();g.fillStyle='rgba(47,125,134,.28)';
+  if(a!=null)R.forEach(function(q){if(q.i>=a&&q.i<b)g.fillRect(ox+q.x,oy+q.row*lh+4,q.w,lh-8)});
+  if(P.tmv&&P.tmv.to!=null){ /* 옮길 자리 표시 */
+    var to=P.tmv.to,x=null,row=0;R.forEach(function(q){if(q.i===to){x=q.x;row=q.row}else if(x===null&&q.i+q.n===to){x=q.x+q.w;row=q.row}});
+    if(x===null){x=0;row=Math.floor(P.tmv.y/lh)}
+    g.fillStyle='#c0392b';g.fillRect(ox+x-1,oy+row*lh+3,3,lh-6);
+  }
+  g.restore();
+}
+window.tselDraw=tselDraw;
+function tselEnd(){
+  var T=P.tsl;P.tsl=null;
+  if(T&&T.a!=null)P.tsel={key:taKey(),a:T.a,b:T.b};else P.tsel=null;
+  redrawLayer('body');rbarUI();
+}
+function tmvEnd(){
+  var M=P.tmv;P.tmv=null;if(!M||M.to==null||!tselOk()){redrawLayer('body');rbarUI();return}
+  var ta=$('body'),v=ta.value,a=P.tsel.a,b=P.tsel.b,to=M.to;
+  if(to>=a&&to<=b){redrawLayer('body');rbarUI();return}
+  var t=v.slice(a,b);thSync();
+  var v1=v.slice(0,a)+v.slice(b),p=to>b?to-(b-a):to,v2=v1.slice(0,p)+t+v1.slice(p);
+  TH.ops.push({pos:a,del:t,ins:''});TH.ops.push({pos:p,del:'',ins:t});TH.redo=[];
+  thSet(v2,null);P.tsel={key:taKey(),a:p,b:p+t.length};redrawLayer('body');rbarUI();
+}
 function wireRbar(){
-  $('rbPen').addEventListener('click',function(){var was=P.tool;P.tool='pen';P.sel=null;redrawInk();toolUI();if(P.mode==='scr'&&was==='erase'&&P.erFocus){try{$('body').focus()}catch(e){}}});
-  $('rbErase').addEventListener('click',function(){P.erFocus=document.activeElement===$('body');P.tool='erase';P.sel=null;redrawInk();toolUI()});
+  /* 펜슬로 도구막대를 누른 직후 스크리블이 넣은 글자는 버린다 */
+  document.addEventListener('pointerdown',function(ev){var t=ev.target,on=false;while(t){if(t.id==='rbar'){on=true;break}t=t.parentNode}P.barPen=on&&ev.pointerType==='pen';P.barT=Date.now()},true);
+  document.addEventListener('keydown',function(){P.barPen=false},true);
+  function toPen(focus){var was=P.tool;P.tool='pen';P.sel=null;P.tsel=null;P.tsl=null;P.tmv=null;redrawInk();toolUI();if(P.mode==='scr'&&was!=='pen'&&(focus||P.erFocus))focusAt(getCaret())}
+  function toTool(t){if(P.tool==='pen')P.erFocus=document.activeElement===$('body');P.tool=t;P.sel=null;P.tsel=null;P.tsl=null;P.tmv=null;redrawInk();toolUI()}
+  $('rbPen').addEventListener('click',function(){toPen(false)});
+  $('rbErase').addEventListener('click',function(){toTool('erase')});
   ['pointerdown','touchstart'].forEach(function(n){$('rbar').addEventListener(n,function(ev){ev.stopPropagation()})});
   $('rbar').addEventListener('mousedown',function(ev){ev.preventDefault()}); /* 버튼을 눌러도 글칸의 커서·키보드가 그대로 */
-  $('rbKey').addEventListener('click',function(){var t=$('body');if(P.tool==='erase'){P.tool='pen';toolUI()}try{t.focus();var n=t.selectionStart==null?t.value.length:t.selectionStart;t.setSelectionRange(n,n)}catch(e){}});
+  $('rbKey').addEventListener('click',function(){if(P.tool!=='pen')toPen(true);else focusAt(getCaret())});
   $('rbLasso').addEventListener('click',function(){
     if(P.mode==='pen'){P.tool=P.tool==='lasso'?'pen':'lasso';P.sel=null;redrawInk();toolUI();return}
-    var ta=$('body');ta.focus();var r=curLineRange(ta);ta.setSelectionRange(r[0],r[1]);
+    if(P.tool==='lasso')toPen(false);else toTool('lasso');
   });
   $('rbDel').addEventListener('click',function(){
-    if(P.mode==='scr'){var t=$('body'),a=t.selectionStart,b2=t.selectionEnd;if(a===b2)return;thSync();t.value=t.value.slice(0,a)+t.value.slice(b2);t.setSelectionRange(a,a);t.dispatchEvent(new Event('input',{bubbles:true}));rbarUI();return}
+    if(P.mode==='scr'){var t=$('body'),a,b2;
+      if(tselOk()){a=P.tsel.a;b2=P.tsel.b;P.tsel=null}else{a=t.selectionStart;b2=t.selectionEnd;if(a===b2)return}
+      thApply(t.value.slice(0,a)+t.value.slice(b2),a);P.caret=a;P.caretKey=taKey();redrawLayer('body');rbarUI();return}
     if(!P.sel)return;var l=P.sel.layer,k=LAY[l].k,o=inkOwner(true,l),dead=P.sel.items;snap(l);
     o[k]=(o[k]||[]).filter(function(st){return dead.indexOf(st)<0});P.sel=null;inkChanged();redrawLayer(l);rbarUI();
   });
-  $('rbUndo').addEventListener('click',function(){if(P.mode==='pen'){undoInk();redrawInk();rbarUI()}else thUndo()});
-  $('rbRedo').addEventListener('click',function(){if(P.mode==='pen'){redoInk();redrawInk();rbarUI()}else thRedo()});
+  $('rbUndo').addEventListener('click',function(){if(P.mode==='pen'){undoInk();redrawInk();rbarUI()}else{P.tsel=null;thUndo();redrawLayer('body')}});
+  $('rbRedo').addEventListener('click',function(){if(P.mode==='pen'){redoInk();redrawInk();rbarUI()}else{P.tsel=null;thRedo();redrawLayer('body')}});
   $('rbEnter').addEventListener('click',function(){
     if(P.mode==='pen'){ /* 줄바꿈: 이미 쓴 손글씨는 그대로 두고 다음 줄로만 넘어간다 (필요하면 쪽 아래에 한 줄 여유) */
       var layer=P.layer||'body',u=inkU(layer),d=32/u;P.lastY=(P.lastY||0)+d;
       if(layer==='body'){var need=Math.round(P.lastY*u)+32;if(need>(P.extra||0)){P.extra=need;fit()}}
       rbarUI();return;
     }
-    var ta=$('body'),v=ta.value,c=ta.selectionEnd==null?v.length:ta.selectionEnd,nl=v.indexOf('\n',c);
-    if(nl>=0){var e=v.indexOf('\n',nl+1);if(e<0)e=v.length;try{ta.focus();ta.setSelectionRange(e,e)}catch(x){}return} /* 다음 줄이 있으면 커서만 그 줄로 */
-    thSync();ta.value=v+'\n';try{ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)}catch(x){}ta.dispatchEvent(new Event('input',{bubbles:true}));
+    var ta=$('body'),c=getCaret();if(P.tool!=='pen')toPen(false); /* 지우개·선택 중이면 펜으로 돌아와서 */
+    var v=ta.value,nl=v.indexOf('\n',c);
+    if(nl>=0){var e=v.indexOf('\n',nl+1);if(e<0)e=v.length;focusAt(e);return} /* 다음 줄이 있으면 커서만 그 줄로 */
+    focusAt(v.length);thApply(v+'\n',v.length+1);P.caret=v.length+1; /* 마지막 줄일 때만 한 줄 */
   });
-  $('body').addEventListener('input',function(){thSync();if(P.mode!=='type')rbarUI()});
+  function barGuard(){var ta=$('body');
+    var d=(P.mode==='scr'&&P.barPen&&Date.now()-P.barT<1500&&TH.key===taKey()&&ta.value!==TH.last)?thDiff(TH.last,ta.value):null;
+    if(d&&!d.del&&d.ins.length<=3){var c=getCaret();ta.value=TH.last;try{ta.setSelectionRange(Math.min(c,ta.value.length),Math.min(c,ta.value.length))}catch(e){}return true}
+    return false}
+  $('body').addEventListener('input',function(){if(!TH.comp&&barGuard())return;thSync();if(P.mode!=='type'){if(P.tsel&&!tselOk())P.tsel=null;rbarUI()}});
   $('body').addEventListener('compositionstart',function(){thSync();TH.comp=true});
-  $('body').addEventListener('compositionend',function(){TH.comp=false;setTimeout(function(){thSync();rbarUI()},0)});
+  $('body').addEventListener('compositionend',function(){TH.comp=false;setTimeout(function(){if(!barGuard())thSync();rbarUI()},0)});
   $('body').addEventListener('blur',function(){if(TH.comp){TH.comp=false;thSync()}});
-  document.addEventListener('selectionchange',function(){if(P.mode==='scr'&&P.tool!=='erase')rbarUI()});
+  document.addEventListener('selectionchange',function(){var ta=$('body');if(document.activeElement===ta&&ta.selectionEnd!=null){P.caret=ta.selectionEnd;P.caretKey=taKey()}if(P.mode==='scr'&&P.tool==='pen')rbarUI()});
   var ic=$('ink'),stg=$('stage');
+  function scrTool(){return P.mode==='scr'&&(P.tool==='erase'||P.tool==='lasso')}
   ic.addEventListener('pointerdown',function(ev){
-    if(!(P.mode==='scr'&&P.tool==='erase'))return;
+    if(!scrTool())return;
     ev.preventDefault();try{ic.setPointerCapture(ev.pointerId)}catch(e){}
     if(ev.pointerType==='touch'){P.scrScroll={id:ev.pointerId,y:ev.clientY,top:stg.scrollTop};return}
-    P.scrErase=ev.pointerId;erBegin(ev);
+    P.scrErase=ev.pointerId;
+    if(P.tool==='erase'){erBegin(ev);return}
+    var R=charRects($('body')),xy=relXY(ev),h=hitChar(R,xy[0],xy[1]);
+    if(tselOk()&&h&&h.i>=P.tsel.a&&h.i<P.tsel.b){P.tmv={rects:R,to:null,y:xy[1]};return} /* 고른 글을 잡으면 옮기기 */
+    P.tsel=null;P.tsl={rects:R,a:h?h.i:null,b:h?h.i+h.n:null};redrawLayer('body');
   });
   ic.addEventListener('pointermove',function(ev){
-    if(!(P.mode==='scr'&&P.tool==='erase'))return;
+    if(!scrTool())return;
     if(P.scrScroll&&P.scrScroll.id===ev.pointerId){stg.scrollTop=P.scrScroll.top-(ev.clientY-P.scrScroll.y);return}
-    if(P.scrErase===ev.pointerId){ev.preventDefault();var list=(ev.getCoalescedEvents&&ev.getCoalescedEvents())||[];if(!list.length)list=[ev];list.forEach(erMove)}
+    if(P.scrErase!==ev.pointerId)return;ev.preventDefault();
+    var list=(ev.getCoalescedEvents&&ev.getCoalescedEvents())||[];if(!list.length)list=[ev];
+    if(P.tool==='erase'){list.forEach(erMove);return}
+    var xy=relXY(ev);
+    if(P.tmv){P.tmv.to=posAt(P.tmv.rects,xy[0],xy[1]);P.tmv.y=xy[1];redrawLayer('body');return}
+    if(P.tsl){var ch=false;list.forEach(function(e2){var q=relXY(e2),h=hitChar(P.tsl.rects,q[0],q[1]);if(!h)return;
+      if(P.tsl.a==null||h.i<P.tsl.a){P.tsl.a=h.i;ch=true}if(P.tsl.b==null||h.i+h.n>P.tsl.b){P.tsl.b=h.i+h.n;ch=true}});if(ch)redrawLayer('body')}
   });
-  ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){ic.addEventListener(n,function(ev){if(P.scrErase===ev.pointerId){P.scrErase=null;erEnd()}if(P.scrScroll&&P.scrScroll.id===ev.pointerId)P.scrScroll=null})});
-  ['selectstart','contextmenu'].forEach(function(n){$('body').addEventListener(n,function(ev){if(P.mode==='scr'&&P.tool==='erase')ev.preventDefault()})});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){ic.addEventListener(n,function(ev){
+    if(P.scrErase===ev.pointerId){P.scrErase=null;if(P.tool==='erase')erEnd();else if(P.tmv)tmvEnd();else if(P.tsl)tselEnd()}
+    if(P.scrScroll&&P.scrScroll.id===ev.pointerId)P.scrScroll=null})});
+  ['selectstart','contextmenu'].forEach(function(n){$('body').addEventListener(n,function(ev){if(P.mode==='scr'&&P.tool!=='pen')ev.preventDefault()})});
   $('body').addEventListener('pointerdown',function(ev){
     if(P.mode!=='scr'||ev.pointerType!=='pen')return;
     var t=$('body'),row=rowOfY(t,ev.clientY);
-    if(P.tool==='erase')return;
+    if(P.tool!=='pen')return;
     padToRow(t,row);
   },true);
 }
@@ -1616,7 +1702,7 @@ function setH(){ /* 화면 높이는 CSS(100%)에 맡긴다. 키보드·회전 �
 var lastVW=window.innerWidth||0;
 function onViewport(force){setH();var w=window.innerWidth; /* 키보드가 열리고 닫히는 건 무시. 가로/세로가 바뀔 때만 다시 맞춘다 */
   if(force!==true&&w===lastVW)return;lastVW=w;
-  if(P.er){P.er=null;P.scrErase=null;redrawLayer('body')}if(S.ctx)fit()}
+  if(P.er||P.tsl||P.tmv){P.er=null;P.tsl=null;P.tmv=null;P.scrErase=null;redrawLayer('body')}if(S.ctx)fit()}
 function showLock(mode){
   var setup=mode==='setup';
   $('app').hidden=true;$('lock').hidden=false;
