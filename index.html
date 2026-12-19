@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>일기장</title>
 <meta name="theme-color" content="#2f5d62">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -75,12 +75,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .cal-d.t{outline:1px solid var(--acc)}
 .cal-d.on{background:rgba(47,93,98,.2)}
 .cal-d.dot:after{content:"";position:absolute;left:50%;bottom:5px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--acc)}
-#rbar{position:fixed;right:8px;top:50%;-webkit-transform:translateY(-50%);transform:translateY(-50%);z-index:60;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;background:var(--chrome);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+#rbar{position:fixed;right:8px;top:var(--vvc,50%);max-height:calc(var(--vvh,100vh) - 16px);overflow-y:auto;-webkit-transform:translateY(-50%);transform:translateY(-50%);z-index:60;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;background:var(--chrome);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 #rbar[hidden]{display:none}
 #rbar button{width:54px;min-height:54px;margin:2px 0;border:1px solid transparent;border-radius:10px;background:none;color:var(--ink);font-size:20px;line-height:1.1;padding:4px 0;-webkit-user-select:none;user-select:none}
 #rbar button small{display:block;font-size:10px;color:var(--mute);margin-top:2px}
 #rbar button.on{background:rgba(47,93,98,.2);border-color:var(--acc)}
-#body.erasing{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;caret-color:transparent}
+#body.erasing{caret-color:transparent}
 #rbar{touch-action:none;-webkit-touch-callout:none}
 #rbar button:disabled{opacity:.35}
 .mon{font:500 12px var(--ui);color:var(--mute);padding:14px 10px 4px;letter-spacing:.04em}
@@ -149,7 +149,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="btn pri" id="btnConvert" type="button">손글씨 → 글자로 변환</button>
   </div>
   <div class="side-foot" id="syncNote"></div>
-  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 20 · 지우개·되돌리기 새로 만듦 · 가사 달력</div>
+  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 21 · 회전·키보드 안정화</div>
 </aside>
 <div class="scrim" id="drawerScrim" hidden></div>
 <div id="rbar" hidden aria-label="필기 도구">
@@ -160,6 +160,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <button type="button" id="rbUndo" title="되돌리기">↶<small>되돌리기</small></button>
   <button type="button" id="rbRedo" title="다시하기">↷<small>다시</small></button>
   <button type="button" id="rbEnter" title="줄바꾸기">⏎<small>줄바꿈</small></button>
+  <button type="button" id="rbKey" title="키보드" hidden>⌨<small>키보드</small></button>
 </div>
 
 <style>
@@ -178,7 +179,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pop button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 12px;border-radius:7px;min-height:40px}
 .pop button:hover{background:rgba(127,127,127,.12)}
 .pop .danger{color:var(--warn)}
-.stage{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:16px}
+.stage{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:16px;padding-bottom:calc(16px + var(--kb,0px))}
 @media (min-width:821px){.app.collapsed .side{display:none}.app.collapsed .sheet{max-width:1040px}}
 @media (max-width:820px){
  .status .st-t{display:none}
@@ -510,9 +511,10 @@ function fit(){
   var w=sheet.clientWidth||600,pageH=Math.round(w*1.414),head=sheet.firstElementChild.offsetHeight;
   var min=Math.max(8*32,Math.round((pageH*(ly?0.95:0.75)-head)/32)*32);
   var ib=Math.max(inkBottom(),P.extra||0);if(ib)min=Math.max(min,Math.ceil((ib+64)/32)*32);
-  ta.style.height='0px';
-  var h=Math.max(min,Math.ceil((ta.scrollHeight+4)/32)*32);
-  ta.style.height=h+'px';stage.scrollTop=st;
+  var mz=$('measure');if(!mz){mz=document.createElement('textarea');mz.id='measure';mz.setAttribute('aria-hidden','true');mz.tabIndex=-1;mz.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden;height:0;overflow:hidden;border:0;resize:none;box-sizing:border-box';document.body.appendChild(mz)}
+  var cs=getComputedStyle(ta);mz.style.width=ta.offsetWidth+'px';mz.style.font=cs.font;mz.style.padding=cs.padding;mz.style.wordBreak=cs.wordBreak;mz.style.overflowWrap=cs.overflowWrap;mz.style.letterSpacing=cs.letterSpacing;mz.value=ta.value;
+  var h=Math.max(min,Math.ceil((mz.scrollHeight+4)/32)*32);
+  if(ta.style.height!==h+'px'){ta.style.height=h+'px';stage.scrollTop=st}
   var n=1,lines=Math.ceil(h/32);
   if(ly){var l=curLy();if(l&&(l.body||'').trim()&&lines>31)n+=Math.ceil((lines-31)/32)}
   else{
@@ -1157,7 +1159,7 @@ function rbarUI(){
   $('rbLasso').className=(m==='pen'&&P.tool==='lasso')?'on':'';
   var ta=$('body'),hasSel=m==='scr'&&ta.selectionStart!==ta.selectionEnd&&document.activeElement===ta;
   $('rbDel').hidden=!((m==='pen'&&P.sel)||hasSel);
-  var er=(m==='scr'&&P.tool==='erase');ta.readOnly=er;ta.disabled=(m==='pen')||er;ta.classList.toggle('erasing',er);
+  var er=(m==='scr'&&P.tool==='erase');ta.readOnly=false;ta.disabled=(m==='pen');ta.classList.toggle('erasing',er);$('rbKey').hidden=m!=='scr';
   ['ink','tink'].forEach(function(id){var c=$(id),on=(m==='pen')||(er&&id==='ink');c.style.pointerEvents=on?'auto':'none';c.style.touchAction=on?'none':'auto'});
   if(m==='pen'){var pk=pageKey();$('rbUndo').disabled=!P.hist.some(function(e){return e.pk===pk});$('rbRedo').disabled=!P.redo.some(function(e){return e.pk===pk})}
   else{thSync();$('rbUndo').disabled=!TH.ops.length;$('rbRedo').disabled=!TH.redo.length}
@@ -1231,12 +1233,15 @@ function erEnd(){
   Object.keys(E.hit).map(function(k){return E.hit[k]}).sort(function(a,b){return b.i-a.i}).forEach(function(q){
     var d=v.substr(q.i,q.n);v=v.slice(0,q.i)+v.slice(q.i+q.n);TH.ops.push({pos:q.i,del:d,ins:''});
   });
-  TH.redo=[];thSet(v,null);rbarUI();
+  var ta0=$('body'),c0=ta0.selectionStart||0,shift=0;Object.keys(E.hit).forEach(function(k){var q=E.hit[k];if(q.i<c0)shift+=q.n});
+  TH.redo=[];thSet(v,Math.max(0,c0-shift));rbarUI();
 }
 function wireRbar(){
-  $('rbPen').addEventListener('click',function(){P.tool='pen';P.sel=null;redrawInk();toolUI()});
-  $('rbErase').addEventListener('click',function(){P.tool='erase';P.sel=null;redrawInk();toolUI()});
+  $('rbPen').addEventListener('click',function(){var was=P.tool;P.tool='pen';P.sel=null;redrawInk();toolUI();if(P.mode==='scr'&&was==='erase'&&P.erFocus){try{$('body').focus()}catch(e){}}});
+  $('rbErase').addEventListener('click',function(){P.erFocus=document.activeElement===$('body');P.tool='erase';P.sel=null;redrawInk();toolUI()});
   ['pointerdown','touchstart'].forEach(function(n){$('rbar').addEventListener(n,function(ev){ev.stopPropagation()})});
+  $('rbar').addEventListener('mousedown',function(ev){ev.preventDefault()}); /* 버튼을 눌러도 글칸의 커서·키보드가 그대로 */
+  $('rbKey').addEventListener('click',function(){var t=$('body');if(P.tool==='erase'){P.tool='pen';toolUI()}try{t.focus();var n=t.selectionStart==null?t.value.length:t.selectionStart;t.setSelectionRange(n,n)}catch(e){}});
   $('rbLasso').addEventListener('click',function(){
     if(P.mode==='pen'){P.tool=P.tool==='lasso'?'pen':'lasso';P.sel=null;redrawInk();toolUI();return}
     var ta=$('body');ta.focus();var r=curLineRange(ta);ta.setSelectionRange(r[0],r[1]);
@@ -1593,7 +1598,16 @@ function joinDialog(){ /* 새 기기: 다른 기기에서 쓰던 일기 가져�
 }
 
 /* ================= 잠금 · 시작 ================= */
-function setH(){document.documentElement.style.height=window.innerHeight+'px';document.body.style.height=window.innerHeight+'px'}
+function setH(){ /* 화면 높이는 CSS(100%)에 맡긴다. 키보드·회전 뒤 화면이 밀려 올라가 있으면 제자리로 */
+  document.documentElement.style.height='';document.body.style.height='';
+  var vv=window.visualViewport,kb=0;
+  if(vv){kb=Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop));
+    document.documentElement.style.setProperty('--kb',kb+'px');
+    document.documentElement.style.setProperty('--vvc',Math.round(vv.offsetTop+vv.height/2)+'px');
+    document.documentElement.style.setProperty('--vvh',Math.round(vv.height)+'px')}
+  if(kb<40&&(window.scrollY||window.pageYOffset||document.documentElement.scrollTop)){try{window.scrollTo(0,0)}catch(e){}}
+}
+function onViewport(){setH();if(P.er){P.er=null;P.scrErase=null;redrawLayer('body')}if(S.ctx)fit()}
 function showLock(mode){
   var setup=mode==='setup';
   $('app').hidden=true;$('lock').hidden=false;
@@ -1705,8 +1719,10 @@ function wire(){
     else if(S.ctx)syncNow();
   });
   window.addEventListener('pagehide',flush);
-  window.addEventListener('resize',function(){setH();if(S.ctx)fit()});
-  window.addEventListener('orientationchange',function(){setTimeout(function(){setH();if(S.ctx)fit()},200)});
+  window.addEventListener('resize',onViewport);
+  window.addEventListener('orientationchange',function(){[100,350,800].forEach(function(t){setTimeout(onViewport,t)})});
+  if(window.visualViewport){window.visualViewport.addEventListener('resize',setH);window.visualViewport.addEventListener('scroll',setH)}
+  document.addEventListener('focusout',function(){setTimeout(setH,300)});
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){if(S.ctx)fit()});
   setTimeout(function(){loadLibs().catch(function(){})},5000);
 }
