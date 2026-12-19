@@ -74,6 +74,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .item .tx b{display:block;font-weight:500;font-size:14px}
 .item .tx span{display:block;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item.blank .tx span{font-style:italic}
+.tabs{display:-webkit-flex;display:flex;padding:4px 16px 6px}
+.tab{flex:1;border:1px solid var(--line);background:transparent;padding:8px 0;min-height:38px;font-weight:500}
+.tab:first-child{border-radius:8px 0 0 8px}.tab:last-child{border-radius:0 8px 8px 0;border-left:0}
+.tab.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
 .none{color:var(--mute);font-size:13px;padding:14px 10px}
 .side-foot{border-top:1px solid var(--line);padding:10px 16px;font-size:12px;color:var(--mute);line-height:1.5}
 .btn{border:1px solid var(--line);background:transparent;border-radius:8px;padding:6px 12px;min-height:38px;line-height:1.2;white-space:nowrap;color:var(--ink)}
@@ -94,9 +98,10 @@ button{font:inherit;color:inherit;cursor:pointer}
     <h1><img id="appIcon" src="icon-192.png" alt="" width="28" height="28" style="vertical-align:-6px;margin-right:8px;border-radius:7px">일기장</h1>
     <button class="btn pri" id="btnToday" type="button">오늘</button>
   </div>
+  <div class="tabs"><button class="tab on" id="tabD" type="button">일기</button><button class="tab" id="tabL" type="button">가사 노트</button></div>
   <div class="side-tools">
     <input type="search" id="q" placeholder="검색 (날짜·내용)" autocomplete="off" aria-label="일기 검색">
-    <label class="pick"><span>날짜로 가기</span><input type="date" id="pickDate" aria-label="날짜 고르기"></label>
+    <label class="pick" id="pickRow"><span>날짜로 가기</span><input type="date" id="pickDate" aria-label="날짜 고르기"></label>
   </div>
   <nav class="list" id="list" aria-label="날짜 목록"></nav>
   <div class="side-foot" id="syncNote"></div>
@@ -107,7 +112,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .main{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;min-width:0;min-height:0;flex:1}
 .bar{display:-webkit-flex;display:flex;align-items:center;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--line);background:var(--chrome);position:relative}
 .bar>*{margin-right:6px}
-.bar .menu{display:none}
+.bar .menu{display:-webkit-inline-flex;display:inline-flex;align-items:center;justify-content:center}
 .nav{display:-webkit-flex;display:flex;align-items:center;min-width:0}
 .bar-title{font:500 16px var(--ui);padding:0 6px;white-space:nowrap}
 .sp{flex:1}
@@ -120,8 +125,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pop button:hover{background:rgba(127,127,127,.12)}
 .pop .danger{color:var(--warn)}
 .stage{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:16px}
+@media (min-width:821px){.app.collapsed .side{display:none}.app.collapsed .sheet{max-width:1040px}}
 @media (max-width:820px){
- .bar .menu{display:-webkit-inline-flex;display:inline-flex;align-items:center;justify-content:center}
  .status .st-t{display:none}
  .stage{padding:8px}
 }
@@ -129,7 +134,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 <main class="main">
   <header class="bar">
-    <button class="btn ico menu" id="btnMenu" type="button" aria-label="날짜 목록 열기">☰</button>
+    <button class="btn ico menu" id="btnMenu" type="button" aria-label="왼쪽 메뉴 접기·펼치기">☰</button>
     <div class="nav">
       <button class="btn ico" id="prev" type="button" aria-label="전날">‹</button>
       <div class="bar-title" id="barTitle"></div>
@@ -156,6 +161,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sheet-head{padding:22px 30px 10px;border-bottom:1px solid var(--prule);display:-webkit-flex;display:flex;align-items:baseline;flex:none}
 .sheet-date{font:700 26px/1.2 var(--hand);margin-right:12px}
 .sheet-wd{font:400 16px var(--hand);color:var(--pmute)}
+.ly-title{font:700 26px/1.2 var(--hand);border:0;outline:0;background:transparent;color:var(--pink);flex:1;min-width:0;padding:0;margin:0 12px 0 0;border-radius:0;-webkit-appearance:none}
+.sheet-wd{white-space:nowrap}
 .sheet-pg{margin-left:auto;font:400 12px var(--ui);color:var(--pmute);text-align:right}
 .body-wrap{flex:none;padding:0 30px}
 .dots,#body,.todo-list{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='32'%3E%3Ccircle cx='3.5' cy='30.5' r='.9' fill='%23bdb3a1'/%3E%3C/svg%3E");background-size:7px 32px;background-repeat:repeat;background-position:0 0}
@@ -180,9 +187,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 
   <div class="stage" id="stage">
     <section class="sheet" id="sheet" aria-label="일기 종이">
-      <div class="sheet-head"><div class="sheet-date" id="sheetDate"></div><div class="sheet-wd" id="sheetWd"></div><div class="sheet-pg" id="sheetPg"></div></div>
+      <div class="sheet-head"><input class="ly-title" id="lyTitle" placeholder="가사 제목" aria-label="가사 제목" autocomplete="off" hidden><div class="sheet-date" id="sheetDate"></div><div class="sheet-wd" id="sheetWd"></div><div class="sheet-pg" id="sheetPg"></div></div>
       <div class="body-wrap"><textarea id="body" aria-label="일기 내용" autocapitalize="off" spellcheck="false"></textarea></div>
-      <div class="todo">
+      <div class="todo" id="todoBox">
         <div class="todo-title">TO DO</div>
         <div class="todo-list" id="todoList"></div>
       </div>
@@ -293,13 +300,14 @@ function openVault(v,pw){ /* -> Promise<{ctx,json}> ; 틀리면 reject */
 function readVault(k){try{return JSON.parse(localStorage.getItem(k||VK)||'null')}catch(e){return null}}
 
 /* ================= 상태 ================= */
-var S={cur:null,entries:{},ctx:null,q:'',timer:0,listTimer:0,chain:Promise.resolve(),busy:0,err:false,todoKey:'',libs:null,lastAct:0,hiddenAt:0,fails:0,lockUntil:0,idle:0};
+var S={cur:null,mode:'d',curL:null,lyrics:{},entries:{},ctx:null,q:'',timer:0,listTimer:0,chain:Promise.resolve(),busy:0,err:false,todoKey:'',libs:null,lastAct:0,hiddenAt:0,fails:0,lockUntil:0,idle:0};
 function isEmpty(e){return !e||(!(e.body||'').trim()&&!(e.todos||[]).some(function(t){return (t.t||'').trim()}))}
 function clean(e){return {date:e.date,body:e.body||'',todos:(e.todos||[]).filter(function(t){return (t.t||'').trim()}).map(function(t){return {t:t.t,d:!!t.d}}),updated:e.updated||0}}
 function norm(r){return {date:r.date,body:typeof r.body==='string'?r.body:'',todos:Array.isArray(r.todos)?r.todos.map(function(t){return {t:String(t.t||''),d:!!t.d}}):[],updated:+r.updated||0}}
 function ensure(d){return S.entries[d]||(S.entries[d]={date:d,body:'',todos:[],updated:0})}
-function snapshotJson(){var out={};keys(S.entries).forEach(function(k){var e=S.entries[k];if(!isEmpty(e))out[k]=clean(e)});return JSON.stringify({entries:out})}
-function loadJson(json){var o=JSON.parse(json),out={};if(o&&o.entries)keys(o.entries).forEach(function(k){if(parse(k)){var r=o.entries[k];r.date=k;out[k]=norm(r)}});return out}
+function lEmpty(l){return !l||(!(l.title||'').trim()&&!(l.body||'').trim())}
+function snapshotJson(){var out={},ly={};keys(S.entries).forEach(function(k){var e=S.entries[k];if(!isEmpty(e))out[k]=clean(e)});keys(S.lyrics).forEach(function(k){var l=S.lyrics[k];if(!lEmpty(l))ly[k]={id:k,title:l.title||'',body:l.body||'',created:l.created||0,updated:l.updated||0}});return JSON.stringify({entries:out,lyrics:ly})}
+function loadJson(json){var o=JSON.parse(json),out={},ly={};if(o&&o.entries)keys(o.entries).forEach(function(k){if(parse(k)){var r=o.entries[k];r.date=k;out[k]=norm(r)}});if(o&&o.lyrics)keys(o.lyrics).forEach(function(k){var r=o.lyrics[k]||{};ly[k]={id:k,title:String(r.title||''),body:typeof r.body==='string'?r.body:'',created:+r.created||0,updated:+r.updated||0}});return {entries:out,lyrics:ly}}
 
 function setStatus(){
   var st=$('status'),t=$('statusT'),s,txt;
@@ -309,6 +317,7 @@ function setStatus(){
   st.dataset.s=s;t.textContent=txt;st.title=txt;
   $('syncNote').textContent='쓰는 대로 자동 저장돼요. 일기는 이 기기 안에서 암호로 잠겨 저장되고 밖으로 나가지 않아요. 다른 기기로 옮길 땐 ⋯ 메뉴의 "백업 파일"을 쓰세요.';
 }
+function touchL(id){var l=S.lyrics[id];l.updated=Date.now();schedule();setStatus();queueList();bump()}
 function touch(d){var e=S.entries[d];e.updated=Date.now();schedule();setStatus();queueList();bump()}
 function schedule(){clearTimeout(S.timer);S.timer=setTimeout(flush,500)}
 function flush(){
@@ -336,7 +345,29 @@ function matches(id,e,q){
   var hay=(id+' '+longDate(id)+' '+wd(id)+' '+(e?e.body:'')+' '+(e?e.todos.map(function(t){return t.t}).join(' '):'')).toLowerCase();
   return hay.indexOf(q)>=0;
 }
-function renderList(){
+function renderList(){if(S.mode==='l')renderLyList();else renderDiaryList()}
+function lyDate(l){return ymd(new Date(l.created||l.updated||Date.now()))}
+function lyTitleOf(l){return (l&&(l.title||'').trim())||'제목 없음'}
+function lyIds(){return keys(S.lyrics).filter(function(id){return !lEmpty(S.lyrics[id])}).sort(function(a,b){return (S.lyrics[b].updated||0)-(S.lyrics[a].updated||0)})}
+function renderLyList(){
+  var box=$('list'),q=S.q.trim().toLowerCase();
+  var ids=lyIds();if(S.curL&&S.lyrics[S.curL]&&ids.indexOf(S.curL)<0)ids.unshift(S.curL);
+  ids=ids.filter(function(id){if(!q)return true;var l=S.lyrics[id],d=lyDate(l),u=ymd(new Date(l.updated||0));return (l.title+' '+l.body+' '+d+' '+longDate(d)+' '+u+' '+longDate(u)).toLowerCase().indexOf(q)>=0});
+  box.textContent='';
+  if(!ids.length){var n=document.createElement('div');n.className='none';n.textContent=q?'찾는 가사가 없어요.':'아직 가사가 없어요. 위의 "+ 새 가사"를 눌러 보세요.';box.appendChild(n);return}
+  ids.forEach(function(id){
+    var l=S.lyrics[id],b=document.createElement('button');b.type='button';b.className='item'+(id===S.curL?' on':'');
+    var dn=document.createElement('div');dn.className='dn';dn.textContent='♪';
+    var tx=document.createElement('div');tx.className='tx';
+    var b1=document.createElement('b');b1.textContent=lyTitleOf(l);
+    var line=(l.body||'').split('\n').map(function(x){return x.trim()}).filter(Boolean)[0]||'';
+    var sp=document.createElement('span');sp.textContent=longDate(lyDate(l))+(line?' · '+line:'');
+    tx.appendChild(b1);tx.appendChild(sp);b.appendChild(dn);b.appendChild(tx);
+    b.addEventListener('click',function(){openL(id)});box.appendChild(b);
+  });
+  var on=box.querySelector('.on');if(on&&on.scrollIntoView&&!q){try{on.scrollIntoView(false)}catch(e){}}
+}
+function renderDiaryList(){
   var box=$('list'),q=S.q.trim().toLowerCase();
   var ids=keys(S.entries).filter(function(id){return parse(id)&&!isEmpty(S.entries[id])});
   if(S.cur&&ids.indexOf(S.cur)<0)ids.push(S.cur);
@@ -359,30 +390,44 @@ function renderList(){
   });
   var on=box.querySelector('.on');if(on&&on.scrollIntoView&&!q){try{on.scrollIntoView(false)}catch(e){}}
 }
+function isL(){return S.mode==='l'}
+function curLy(){return S.lyrics[S.curL]||null}
 function fillHead(){
+  if(isL()){
+    var l=curLy();$('lyTitle').value=l?l.title:'';
+    $('barTitle').textContent=(l&&(l.title||'').trim())||'새 가사';
+    $('sheetWd').textContent=l?longDate(lyDate(l)):'';
+    document.title=((l&&(l.title||'').trim())?l.title+' · ':'')+'가사 노트';
+    return;
+  }
   $('sheetDate').textContent=longDate(S.cur);
   $('sheetWd').textContent=wd(S.cur);
   var d=parse(S.cur);$('barTitle').textContent=(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+WD[d.getDay()]+')';
   document.title=longDate(S.cur)+' · 일기장';
   $('pickDate').value=S.cur;
 }
-/* 글이 길어져도 종이(날짜 머리글)는 하나. 글칸이 아래로 자란다. */
+/* 글이 길어져도 종이(머리글)는 하나. 글칸이 아래로 자란다. */
 function fit(){
-  var ta=$('body'),sheet=$('sheet'),stage=$('stage'),st=stage.scrollTop;
+  var ta=$('body'),sheet=$('sheet'),stage=$('stage'),st=stage.scrollTop,ly=isL();
   var w=sheet.clientWidth||600,pageH=Math.round(w*1.414),head=sheet.firstElementChild.offsetHeight;
-  var min=Math.max(8*32,Math.round((pageH*0.75-head)/32)*32);
+  var min=Math.max(8*32,Math.round((pageH*(ly?0.95:0.75)-head)/32)*32);
   ta.style.height='0px';
   var h=Math.max(min,Math.ceil((ta.scrollHeight+4)/32)*32);
   ta.style.height=h+'px';stage.scrollTop=st;
-  var e=S.entries[S.cur];
-  var n=1;
-  if(e&&(e.body||'').trim()){var lines=Math.ceil(h/32);if(lines>23)n+=Math.ceil((lines-23)/32)}
-  var extra=e?(e.todos||[]).filter(function(t){return (t.t||'').trim()}).length-8:0;
-  if(extra>0)n+=Math.ceil(extra/32*1);
-  $('sheetPg').textContent=n>1?'PDF 약 '+n+'장 · 날짜는 그대로':'';
+  var n=1,lines=Math.ceil(h/32);
+  if(ly){var l=curLy();if(l&&(l.body||'').trim()&&lines>31)n+=Math.ceil((lines-31)/32)}
+  else{
+    var e=S.entries[S.cur];
+    if(e&&(e.body||'').trim()&&lines>23)n+=Math.ceil((lines-23)/32);
+    var extra=e?(e.todos||[]).filter(function(t){return (t.t||'').trim()}).length-8:0;
+    if(extra>0)n+=Math.ceil(extra/32);
+  }
+  $('sheetPg').textContent=n>1?'PDF 약 '+n+'장 · '+(ly?'제목':'날짜')+'은 그대로':'';
 }
 function fillFields(force){
-  var e=S.entries[S.cur]||{body:'',todos:[]},ta=$('body');
+  var ta=$('body');
+  if(isL()){var l=curLy()||{body:''};if(force||document.activeElement!==ta){if(ta.value!==l.body)ta.value=l.body}fit();return}
+  var e=S.entries[S.cur]||{body:'',todos:[]};
   if(force||document.activeElement!==ta){if(ta.value!==e.body)ta.value=e.body}
   var key=JSON.stringify(e.todos);
   var inTodo=document.activeElement&&closest(document.activeElement,'#todoList');
@@ -395,6 +440,34 @@ function open(d,fromHash){
   S.cur=d;
   if(!fromHash){try{if(location.hash.slice(1)!==d)location.hash=d}catch(e){}}
   fillHead();fillFields(true);renderList();closeDrawer();
+  $('stage').scrollTop=0;
+}
+function openL(id){
+  if(S.curL&&S.curL!==id)flush();
+  S.curL=id;fillHead();fillFields(true);renderList();closeDrawer();
+  $('stage').scrollTop=0;
+}
+function newLyric(){
+  var now=Date.now(),id='l'+now.toString(36)+Math.floor(Math.random()*46656).toString(36);
+  S.lyrics[id]={id:id,title:'',body:'',created:now,updated:now};
+  openL(id);try{$('lyTitle').focus()}catch(e){}
+}
+/* 일기 ↔ 가사 노트 */
+function setMode(m){
+  if(S.mode===m)return;
+  flush();S.mode=m;
+  var ly=m==='l';
+  $('tabD').className='tab'+(ly?'':' on');$('tabL').className='tab'+(ly?' on':'');
+  $('lyTitle').hidden=!ly;$('sheetDate').hidden=ly;$('todoBox').hidden=ly;
+  $('prev').hidden=ly;$('next').hidden=ly;$('pickRow').hidden=ly;
+  $('btnToday').textContent=ly?'+ 새 가사':'오늘';
+  $('q').placeholder=ly?'검색 (제목·가사·날짜)':'검색 (날짜·내용)';
+  $('btnDel').textContent=ly?'이 가사 지우기':'이 날짜 일기 지우기';
+  $('q').value='';S.q='';$('sheetPg').textContent='';
+  if(ly){
+    if(!S.curL||!S.lyrics[S.curL]){var ids=lyIds();if(ids.length)S.curL=ids[0];else{newLyric();return}}
+    fillHead();fillFields(true);renderList();
+  }else{open(S.cur||today(),true)}
   $('stage').scrollTop=0;
 }
 
@@ -462,6 +535,8 @@ function errBox(){var d=document.createElement('div');d.className='dlg-err';retu
 function help(){
   var ul=document.createElement('ul');
   ['종이에 그냥 쓰면 돼요. 멈추면 저절로 저장돼요. 글이 길어지면 종이가 아래로 늘어나요. 날짜는 그대로예요.',
+   '왼쪽 위 ☰ 를 누르면 메뉴가 접혀서 종이를 꽉 찬 화면으로 볼 수 있어요. 다시 누르면 펼쳐져요.',
+   '왼쪽 위 "일기 / 가사 노트" 탭으로 서로 따로 모아 봐요. 가사 노트는 "+ 새 가사"로 만들고, 제목·가사 속 단어·날짜로 검색할 수 있어요.',
    '왼쪽 목록에서 날짜를 누르면 그날 페이지가 펼쳐져요. ‹ › 는 전날·다음날이에요.',
    '종이 아래쪽은 To do예요. 엔터로 다음 줄, 동그란 칸을 누르면 완료 표시가 돼요.',
    '아이패드 + 애플펜슬: 설정 ▸ Apple Pencil ▸ "손글씨(Scribble)"를 켜면 펜슬로 쓴 글씨가 글자로 바뀌어 들어가요.',
@@ -473,6 +548,12 @@ function help(){
   dialog('사용법',[ul],[{label:'닫기',cls:'pri'}]);
 }
 function askDelete(){
+  if(isL()){
+    var l=curLy();
+    if(lEmpty(l)){dialog('지울 내용이 없어요',[para('비어 있는 가사예요.')],[{label:'닫기',cls:'pri'}]);return}
+    dialog('"'+lyTitleOf(l)+'" 가사를 지울까요?',[para('되돌릴 수 없어요.')],[{label:'취소'},{label:'지우기',cls:'dng',fn:function(){delete S.lyrics[S.curL];S.curL=null;flush();var ids=lyIds();if(ids.length)openL(ids[0]);else newLyric()}}]);
+    return;
+  }
   var e=S.entries[S.cur];
   if(isEmpty(e)){dialog('지울 내용이 없어요',[para(longDate(S.cur)+' 페이지는 비어 있어요.')],[{label:'닫기',cls:'pri'}]);return}
   dialog(longDate(S.cur)+' 일기를 지울까요?',[para('글과 To do가 모두 사라지고 되돌릴 수 없어요.')],[
@@ -512,10 +593,11 @@ function doRestore(text){
     {label:'불러오기',cls:'pri',fn:function(){
       er.textContent='확인 중…';
       openVault(v,inp.value).then(function(r){
-        var add=loadJson(r.json),n=0;
+        var L=loadJson(r.json),add=L.entries,n=0;
         keys(add).forEach(function(k){var cur=S.entries[k];if(!cur||isEmpty(cur)||(add[k].updated||0)>(cur.updated||0)){S.entries[k]=add[k];n++}});
+        keys(L.lyrics).forEach(function(k){var cur=S.lyrics[k];if(!cur||lEmpty(cur)||(L.lyrics[k].updated||0)>(cur.updated||0)){S.lyrics[k]=L.lyrics[k];n++}});
         flush();renderList();fillFields(true);closeDlg();
-        dialog('불러왔어요',[para(n+'일치 일기를 가져왔어요.')],[{label:'닫기',cls:'pri'}]);
+        dialog('불러왔어요',[para(n+'개(일기·가사)를 가져왔어요.')],[{label:'닫기',cls:'pri'}]);
       }).catch(function(){er.textContent='비밀번호가 맞지 않아요.'});
       return false;
     }}
@@ -585,27 +667,28 @@ function measure(text){
   $('px').appendChild(m);var h=m.offsetHeight;$('px').removeChild(m);return Math.ceil(h/LH)*LH;
 }
 function plan(e){
-  var text=e.body||'',todos=(e.todos||[]).filter(function(t){return (t.t||'').trim()});
-  var th=text.trim()?measure(text):0,pages=[{kind:'first'}];
-  var rest=th-CAP0,k=0;
-  while(rest>0){k++;pages.push({kind:'cont',offset:CAP0+(k-1)*CAPN});rest-=CAPN}
+  var text=e.body||'',todos=e.lyric?[]:(e.todos||[]).filter(function(t){return (t.t||'').trim()});
+  var cap0=e.lyric?31*LH:CAP0;
+  var th=text.trim()?measure(text):0,pages=[{kind:'first',cap:cap0}];
+  var rest=th-cap0,k=0;
+  while(rest>0){k++;pages.push({kind:'cont',offset:cap0+(k-1)*CAPN});rest-=CAPN}
   var extra=todos.slice(TODO_ROWS);
   for(var i=0;i<extra.length;i+=CAPN/LH)pages.push({kind:'todo',items:extra.slice(i,i+CAPN/LH)});
   return {text:text,todos:todos,pages:pages};
 }
-/* 모든 장의 머리글에 같은 날짜가 들어간다 */
+/* 모든 장의 머리글에 같은 날짜(가사는 같은 제목)가 들어간다 */
 function buildPage(e,pl,idx){
   var pg=pl.pages[idx],total=pl.pages.length,counter=total>1?(idx+1)+' / '+total:'';
-  var s=baseSheet(),d=e.date;
+  var s=baseSheet(),d=e.date,ttl=e.lyric?(e.title||'').trim()||'제목 없음':longDate(d),sub=e.lyric?longDate(d):wd(d);
   if(pg.kind==='first'){
-    s.appendChild(head(HEAD0,longDate(d),wd(d),counter));
-    s.appendChild(bodyBox(pl.text,HEAD0,CAP0,0));
-    s.appendChild(todoBlock(pl.todos,TODO_ROWS,TODO_Y,'TO DO'));
+    s.appendChild(head(HEAD0,ttl,sub,counter));
+    s.appendChild(bodyBox(pl.text,HEAD0,pg.cap,0));
+    if(!e.lyric)s.appendChild(todoBlock(pl.todos,TODO_ROWS,TODO_Y,'TO DO'));
   }else if(pg.kind==='cont'){
-    s.appendChild(head(HEAD1,longDate(d),wd(d)+' · 이어서',counter));
+    s.appendChild(head(HEAD1,ttl,sub+' · 이어서',counter));
     s.appendChild(bodyBox(pl.text,HEAD1,CAPN,pg.offset));
   }else{
-    s.appendChild(head(HEAD1,longDate(d),wd(d)+' · TO DO 이어서',counter));
+    s.appendChild(head(HEAD1,ttl,sub+' · TO DO 이어서',counter));
     var b=todoBlock(pg.items,CAPN/LH,HEAD1,'TO DO');
     b.style.borderTop='0';s.appendChild(b);
   }
@@ -614,8 +697,9 @@ function buildPage(e,pl,idx){
 function pdfStatus(msg,kind){var st=$('status');st.dataset.s=kind||'saving';$('statusT').textContent=msg;st.title=msg}
 function exportPdf(){
   var btn=$('btnPdf');if(btn.disabled)return;
-  var d=S.cur;flush();
-  var e=S.entries[d]?clean(S.entries[d]):{date:d,body:'',todos:[],updated:0};
+  var d=S.cur,e,fname;flush();
+  if(isL()){var l=curLy()||{title:'',body:'',created:Date.now()};e={date:lyDate(l),title:l.title||'',body:l.body||'',todos:[],lyric:true,updated:0};fname='가사 '+lyTitleOf(l).replace(/[\\\/:*?"<>|]/g,'')+'.pdf'}
+  else{e=S.entries[d]?clean(S.entries[d]):{date:d,body:'',todos:[],updated:0};fname='일기 '+d+'.pdf'}
   btn.disabled=true;pdfStatus('PDF 만드는 중…');
   var blob;
   loadLibs().then(function(){
@@ -638,7 +722,7 @@ function exportPdf(){
       });
       return chain.then(function(){blob=pdf.output('blob')});
     });
-  }).then(function(){return download(blob,'일기 '+d+'.pdf')}).then(function(){setStatus()}).catch(function(err){
+  }).then(function(){return download(blob,fname)}).then(function(){setStatus()}).catch(function(err){
     try{console.warn('pdf export',err)}catch(_){}
     pdfStatus('PDF를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.','err');setTimeout(setStatus,5000);
   }).then(function(){btn.disabled=false;$('px').textContent=''});
@@ -662,7 +746,7 @@ function lockNow(){
   if(!S.ctx)return;
   clearTimeout(S.idle);
   flush().then(function(){
-    S.ctx=null;S.entries={};S.cur=null;$('body').value='';$('todoList').textContent='';$('list').textContent='';
+    S.ctx=null;S.entries={};S.lyrics={};S.cur=null;S.curL=null;$('body').value='';$('todoList').textContent='';$('list').textContent='';
     closeDlg();$('pop').hidden=true;closeDrawer();
     showLock('unlock');
   });
@@ -670,7 +754,8 @@ function lockNow(){
 function enter(){
   $('lock').hidden=true;$('app').hidden=false;setH();
   var h='';try{h=location.hash.slice(1)}catch(e){}
-  open(parse(h)?h:today(),true);setStatus();bump();
+  try{$('app').classList.toggle('collapsed',localStorage.getItem('diary.ui.collapsed')==='1')}catch(e){}
+  S.cur=parse(h)?h:today();S.mode='x';S.curL=null;setMode('d');setStatus();bump();
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 }
 function bump(){S.lastAct=Date.now();clearTimeout(S.idle);if(S.ctx)S.idle=setTimeout(lockNow,5*60*1000)}
@@ -681,7 +766,7 @@ function submitLock(ev){
     if(pw.length<4){msg.textContent='4자 이상으로 해 주세요.';return}
     if(pw!==$('pw2').value){msg.textContent='두 칸이 서로 달라요.';return}
     btn.disabled=true;msg.textContent='만드는 중…';
-    newCtx(pw).then(function(c){S.ctx=c;S.entries={};return flush()}).then(function(){btn.disabled=false;enter()}).catch(function(){btn.disabled=false;msg.textContent='만들지 못했어요. 다시 해 주세요.'});
+    newCtx(pw).then(function(c){S.ctx=c;S.entries={};S.lyrics={};return flush()}).then(function(){btn.disabled=false;enter()}).catch(function(){btn.disabled=false;msg.textContent='만들지 못했어요. 다시 해 주세요.'});
     return;
   }
   if(Date.now()<S.lockUntil){msg.textContent=Math.ceil((S.lockUntil-Date.now())/1000)+'초 뒤에 다시 해 주세요.';return}
@@ -691,7 +776,7 @@ function submitLock(ev){
     if(err&&err.message==='pw'){var b=readVault(VKB);if(b)return openVault(b,pw)}
     throw err;
   }).then(function(r){
-    S.ctx=r.ctx;S.entries=loadJson(r.json);S.fails=0;btn.disabled=false;enter();
+    S.ctx=r.ctx;var LJ=loadJson(r.json);S.entries=LJ.entries;S.lyrics=LJ.lyrics;S.fails=0;btn.disabled=false;enter();
   }).catch(function(err){
     btn.disabled=false;
     if(err&&err.message==='nocrypto'){msg.textContent='이 기기·브라우저에서는 열 수 없어요. 최신 Safari/Chrome으로 열어 주세요.';return}
@@ -703,14 +788,20 @@ function submitLock(ev){
 
 function wire(){
   $('lockForm').addEventListener('submit',submitLock);
-  $('body').addEventListener('input',function(){var e=ensure(S.cur);e.body=$('body').value;touch(S.cur);fit()});
+  $('body').addEventListener('input',function(){if(isL()){var l=curLy();if(!l)return;l.body=$('body').value;touchL(S.curL)}else{var e=ensure(S.cur);e.body=$('body').value;touch(S.cur)}fit()});
+  $('lyTitle').addEventListener('input',function(){var l=curLy();if(!l)return;l.title=$('lyTitle').value;$('barTitle').textContent=l.title.trim()||'새 가사';touchL(S.curL)});
+  $('tabD').addEventListener('click',function(){setMode('d')});
+  $('tabL').addEventListener('click',function(){setMode('l')});
   $('body').addEventListener('blur',function(){fillFields(false)});
-  $('btnToday').addEventListener('click',function(){open(today())});
+  $('btnToday').addEventListener('click',function(){if(isL())newLyric();else open(today())});
   $('prev').addEventListener('click',function(){open(shift(S.cur,-1))});
   $('next').addEventListener('click',function(){open(shift(S.cur,1))});
   $('pickDate').addEventListener('change',function(){var v=$('pickDate').value;if(parse(v))open(v)});
   $('q').addEventListener('input',function(){S.q=$('q').value;renderList()});
-  $('btnMenu').addEventListener('click',openDrawer);
+  $('btnMenu').addEventListener('click',function(){
+    if(window.innerWidth>820){var c=$('app').classList.toggle('collapsed');try{localStorage.setItem('diary.ui.collapsed',c?'1':'0')}catch(e){}setTimeout(fit,30)}
+    else openDrawer();
+  });
   $('drawerScrim').addEventListener('click',closeDrawer);
   $('btnPdf').addEventListener('click',exportPdf);
   $('btnMore').addEventListener('click',function(ev){ev.stopPropagation();$('pop').hidden=!$('pop').hidden});
@@ -725,7 +816,7 @@ function wire(){
   $('dlg').addEventListener('click',function(ev){if(ev.target===$('dlg'))closeDlg()});
   document.addEventListener('keydown',function(ev){bump();if(ev.key==='Escape'){closeDlg();closeDrawer();$('pop').hidden=true}});
   document.addEventListener('touchstart',bump);
-  window.addEventListener('hashchange',function(){if(!S.ctx)return;var h=location.hash.slice(1);if(parse(h)&&h!==S.cur)open(h,true)});
+  window.addEventListener('hashchange',function(){if(!S.ctx)return;var h=location.hash.slice(1);if(parse(h)&&(h!==S.cur||isL())){S.cur=h;if(isL())setMode('d');else open(h,true)}});
   document.addEventListener('visibilitychange',function(){
     if(document.visibilityState==='hidden'){S.hiddenAt=Date.now();flush()}
     else if(S.ctx&&S.hiddenAt&&Date.now()-S.hiddenAt>60000)lockNow();
