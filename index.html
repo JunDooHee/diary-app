@@ -130,7 +130,8 @@ button{font:inherit;color:inherit;cursor:pointer}
   <nav class="list" id="list" aria-label="날짜 목록"></nav>
   <div class="pen" id="penPanel">
     <div class="pen-t">쓰기 방식</div>
-    <div class="seg"><button type="button" class="seg-b on" id="mdType">⌨ 타이핑</button><button type="button" class="seg-b" id="mdPen">✏ 펜슬</button></div>
+    <div class="seg"><button type="button" class="seg-b on" id="mdType">⌨ 타이핑</button><button type="button" class="seg-b" id="mdPen">✏ 펜슬</button><button type="button" class="seg-b" id="mdScr">✍ 바로변환</button></div>
+    <div id="scrNote" hidden style="font-size:12px;color:var(--mute);padding:6px 2px 0">펜슬로 글칸에 쓰면 아이패드가 바로 글자로 바꿔요. 한글·영어는 키보드 언어에 맞춰져요. (설정 ▸ Apple Pencil ▸ 스크리블이 켜져 있어야 해요.)</div>
     <div id="penTools" hidden>
       <div class="prow"><button type="button" class="sw on" data-c="0" style="background:#2a2723" aria-label="검정"></button><button type="button" class="sw" data-c="1" style="background:#1f4fa3" aria-label="파랑"></button><button type="button" class="sw" data-c="2" style="background:#b3302a" aria-label="빨강"></button><br style="flex-basis:100%;height:6px"><button type="button" class="wb" data-w="2.5">가늘게</button><button type="button" class="wb on" data-w="4">보통</button><button type="button" class="wb" data-w="7">굵게</button></div>
       <div class="prow"><button type="button" class="tb on" id="toolPen">펜</button><button type="button" class="tb" id="toolErase">지우개</button><button type="button" class="tb" id="inkUndo">↶ 되돌리기</button></div>
@@ -140,7 +141,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="btn pri" id="btnConvert" type="button">손글씨 → 글자로 변환</button>
   </div>
   <div class="side-foot" id="syncNote"></div>
-  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 13 · 정확한 변환 · 자동잠금 없음</div>
+  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 14 · 바로변환 모드</div>
 </aside>
 <div class="scrim" id="drawerScrim" hidden></div>
 
@@ -652,7 +653,7 @@ function help(){
    '왼쪽 위 "일기 / 가사 노트" 탭으로 서로 따로 모아 봐요. 가사 노트는 "+ 새 가사"로 만들고, 제목·가사 속 단어·날짜로 검색할 수 있어요.',
    '왼쪽 목록에서 날짜를 누르면 그날 페이지가 펼쳐져요. ‹ › 는 전날·다음날이에요.',
    '종이 아래쪽은 To do예요. 엔터로 다음 줄, 동그란 칸을 누르면 완료 표시가 돼요.',
-   '왼쪽 메뉴 아래 "쓰기 방식"에서 ⌨ 타이핑 / ✏ 펜슬을 고르세요. 펜슬 모드에서는 쓴 글씨가 그대로 남고, 저절로 글자로 바뀌지 않아요. 펜·지우개·색·굵기·되돌리기도 거기 있어요.',
+   '왼쪽 메뉴 아래 "쓰기 방식"에서 ⌨ 타이핑 / ✏ 펜슬 / ✍ 바로변환을 고르세요. 바로변환은 펜슬로 쓰는 즉시 아이패드가 글자로 바꿔 줘요. 펜슬 모드에서는 쓴 글씨가 그대로 남고, 저절로 글자로 바뀌지 않아요. 펜·지우개·색·굵기·되돌리기도 거기 있어요.',
    '손글씨를 글자로 바꾸고 싶을 때만 "손글씨 → 글자로 변환"을 누르세요. 변환할 때 한글·영어·섞임 중 고르면 그 언어로 읽어요. 손글씨는 인식이 틀릴 수 있어서, 바꾸기 전에 미리보기에서 고칠 수 있어요. 기본은 이 기기 안에서만 처리하고, ⋯ ▸ "정확한 글자 변환 설정"을 켜면 Google의 무료 인식으로 더 정확하게 읽어요.',
    'PDF 저장은 지금 보는 날짜 한 장(길면 이어지는 장도, 날짜는 같게)을 파일로 만들어요.',
    '저절로 잠기지 않아요. 앱을 처음 열 때(앱을 완전히 닫았다가 다시 열 때)만 비밀번호를 물어요. 바로 잠그려면 ⋯ ▸ "지금 잠그기"를 쓰세요.',
@@ -908,7 +909,7 @@ function applyMode(){
   $('body').disabled=pen;$('lyTitle').disabled=pen;lockTodoInputs();
   $('app').classList.toggle('penmode',pen);
   document.body.classList.toggle('penmode',pen);
-  $('mdPen').className='seg-b'+(pen?' on':'');$('mdType').className='seg-b'+(pen?'':' on');
+  $('mdPen').className='seg-b'+(pen?' on':'');$('mdType').className='seg-b'+(P.mode==='type'?' on':'');$('mdScr').className='seg-b'+(P.mode==='scr'?' on':'');$('scrNote').hidden=P.mode!=='scr';
   $('penTools').hidden=!pen;
   try{if(pen){var sel=window.getSelection&&window.getSelection();if(sel&&sel.removeAllRanges)sel.removeAllRanges()}}catch(e){}
   try{localStorage.setItem('diary.ui.input',P.mode)}catch(e){}
@@ -1016,6 +1017,7 @@ function wireInk(){
   });
   $('mdType').addEventListener('click',function(){setInput('type')});
   $('mdPen').addEventListener('click',function(){setInput('pen')});
+  $('mdScr').addEventListener('click',function(){setInput('scr')});
   Array.prototype.forEach.call(document.querySelectorAll('.sw'),function(b){b.addEventListener('click',function(){
     P.color=COLORS[+b.getAttribute('data-c')];P.tool='pen';
     Array.prototype.forEach.call(document.querySelectorAll('.sw'),function(x){x.className='sw'+(x===b?' on':'')});toolUI()})});
@@ -1367,7 +1369,7 @@ function enter(){
   $('lock').hidden=true;$('app').hidden=false;setH();
   var h='';try{h=location.hash.slice(1)}catch(e){}
   try{$('app').classList.toggle('collapsed',localStorage.getItem('diary.ui.collapsed')==='1')}catch(e){}
-  try{P.mode=localStorage.getItem('diary.ui.input')==='pen'?'pen':'type'}catch(e){}
+  try{var im=localStorage.getItem('diary.ui.input');P.mode=im==='pen'||im==='scr'?im:'type'}catch(e){}
   var tc=(navigator.maxTouchPoints||0)>0||('ontouchstart' in window); /* 맥·윈도우(터치 없음)에서는 펜슬 메뉴를 숨긴다 */
   if(!tc)P.mode='type';
   $('penPanel').querySelector('.pen-t').hidden=!tc;$('penPanel').querySelector('.seg').hidden=!tc;if(!tc)$('penTools').hidden=true;
