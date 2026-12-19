@@ -149,7 +149,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="btn pri" id="btnConvert" type="button">손글씨 → 글자로 변환</button>
   </div>
   <div class="side-foot" id="syncNote"></div>
-  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 22 · 21버전 오류 되돌림(지우개)</div>
+  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 23 · 펜 닿는 줄·줄바꿈 복구</div>
 </aside>
 <div class="scrim" id="drawerScrim" hidden></div>
 <div id="rbar" hidden aria-label="필기 도구">
@@ -1165,6 +1165,7 @@ function rbarUI(){
   else{thSync();$('rbUndo').disabled=!TH.ops.length;$('rbRedo').disabled=!TH.redo.length}
 }
 function curLineRange(ta){var v=ta.value,pos=ta.selectionStart||0,a=v.lastIndexOf('\n',pos-1)+1,b=v.indexOf('\n',pos);if(b<0)b=v.length;return [a,b]}
+function fontCss(cs){return 'font-family:'+cs.fontFamily+';font-size:'+cs.fontSize+';font-weight:'+cs.fontWeight+';font-style:'+cs.fontStyle+';line-height:'+cs.lineHeight+';letter-spacing:'+cs.letterSpacing+';word-spacing:'+cs.wordSpacing+';word-break:'+cs.wordBreak+';overflow-wrap:break-word'}
 function rowOfY(ta,clientY){
   var cs=getComputedStyle(ta),lh=parseFloat(cs.lineHeight)||32,r=ta.getBoundingClientRect();
   return Math.max(0,Math.floor((clientY-r.top-(parseFloat(cs.paddingTop)||0))/lh));
@@ -1173,7 +1174,7 @@ function rowOfY(ta,clientY){
 function rowMap(ta){
   var cs=getComputedStyle(ta),lh=parseFloat(cs.lineHeight)||32;
   var m=document.createElement('div');
-  m.style.cssText='position:absolute;visibility:hidden;left:-9999px;top:0;white-space:pre-wrap;box-sizing:border-box;width:'+ta.clientWidth+'px;padding:0 '+cs.paddingLeft+';font:'+cs.font+';letter-spacing:'+cs.letterSpacing+';word-break:'+cs.wordBreak+';overflow-wrap:break-word';
+  m.style.cssText='position:absolute;visibility:hidden;left:-9999px;top:0;white-space:pre-wrap;box-sizing:border-box;width:'+ta.clientWidth+'px;padding:0 '+cs.paddingRight+' 0 '+cs.paddingLeft+';'+fontCss(cs);
   var lines=ta.value.split('\n'),rows=[],tot=0,starts=[];
   lines.forEach(function(t){var d=document.createElement('div');d.textContent=t||'\u200b';m.appendChild(d)});
   document.body.appendChild(m);
@@ -1182,8 +1183,14 @@ function rowMap(ta){
   return {lines:lines,starts:starts,rows:rows,tot:tot};
 }
 function lineAtRow(mp,row){var li=0,i;for(i=0;i<mp.lines.length;i++)if(row>=mp.starts[i])li=i;return li}
-function padToRow(ta,row){ /* 글이 끝난 아래쪽에 쓰면 그 줄까지 빈 줄만 채운다 (이미 글이 있는 줄은 건드리지 않는다) */
-  var mp=rowMap(ta);if(row<mp.tot)return;
+function lineStart(mp,li){var p=0,i;for(i=0;i<li;i++)p+=mp.lines[i].length+1;return p}
+function padToRow(ta,row){ /* 펜을 댄 줄에 쓰이게: 글이 있는 줄이면 그 줄 끝으로 커서만 옮기고(이미 그 줄이면 그대로), 글이 끝난 아래면 그 줄까지 빈 줄만 채운다 */
+  var mp=rowMap(ta);
+  if(row<mp.tot){
+    var li=lineAtRow(mp,row),a=lineStart(mp,li),b=a+mp.lines[li].length,c=ta.selectionStart;
+    if(document.activeElement===ta&&c!=null&&c>=a&&c<=b)return;
+    try{ta.focus();ta.setSelectionRange(b,b)}catch(e){}return;
+  }
   thSync();var v=ta.value+new Array(row-mp.tot+2).join('\n');
   try{ta.focus()}catch(e){}
   thSet(v,v.length);rbarUI(); /* 빈 줄 채움은 되돌리기 기록에 남기지 않는다 */
@@ -1193,7 +1200,7 @@ function padToRow(ta,row){ /* 글이 끝난 아래쪽에 쓰면 그 줄까지 �
 function charRects(ta){
   var cs=getComputedStyle(ta),lh=parseFloat(cs.lineHeight)||32,v=ta.value,out=[];if(!v)return out;
   var m=document.createElement('div');
-  m.style.cssText='position:absolute;visibility:hidden;left:0;top:0;white-space:pre-wrap;box-sizing:border-box;width:'+ta.offsetWidth+'px;padding:'+cs.paddingTop+' '+cs.paddingRight+' '+cs.paddingBottom+' '+cs.paddingLeft+';border:0;font:'+cs.font+';letter-spacing:'+cs.letterSpacing+';word-break:'+cs.wordBreak+';overflow-wrap:break-word';
+  m.style.cssText='position:absolute;visibility:hidden;left:0;top:0;white-space:pre-wrap;box-sizing:border-box;width:'+ta.offsetWidth+'px;padding:'+cs.paddingTop+' '+cs.paddingRight+' '+cs.paddingBottom+' '+cs.paddingLeft+';border:0;'+fontCss(cs);
   m.appendChild(document.createTextNode(v));document.body.appendChild(m);
   var node=m.firstChild,mr=m.getBoundingClientRect(),rg=document.createRange(),i=0;
   while(i<v.length){
@@ -1254,15 +1261,14 @@ function wireRbar(){
   $('rbUndo').addEventListener('click',function(){if(P.mode==='pen'){undoInk();redrawInk();rbarUI()}else thUndo()});
   $('rbRedo').addEventListener('click',function(){if(P.mode==='pen'){redoInk();redrawInk();rbarUI()}else thRedo()});
   $('rbEnter').addEventListener('click',function(){
-    if(P.mode==='pen'){ /* 지금 쓴 줄 아래의 손글씨를 한 줄(32px)만큼 내려서 빈 줄을 만든다 */
-      var layer=P.layer||'body',o=inkOwner(true,layer),k=LAY[layer].k,u=inkU(layer),d=32/u,moved=false;if(!o||!o[k]||!o[k].length)return;
-      snap(layer);
-      o[k]=o[k].map(function(st){var miny=1e9,i;for(i=1;i<st.p.length;i+=2)miny=Math.min(miny,st.p[i]);
-        if(miny>P.lastY+2){moved=true;var c={c:st.c,w:st.w,p:st.p.slice()};for(i=1;i<c.p.length;i+=2)c.p[i]+=d;return c}return st});
-      P.lastY+=d;if(moved)inkChanged();else P.hist.pop();redrawLayer(layer);rbarUI();return;
+    if(P.mode==='pen'){ /* 줄바꿈: 이미 쓴 손글씨는 그대로 두고 다음 줄로만 넘어간다 (필요하면 쪽 아래에 한 줄 여유) */
+      var layer=P.layer||'body',u=inkU(layer),d=32/u;P.lastY=(P.lastY||0)+d;
+      if(layer==='body'){var need=Math.round(P.lastY*u)+32;if(need>(P.extra||0)){P.extra=need;fit()}}
+      rbarUI();return;
     }
-    var ta=$('body'),a=ta.selectionStart==null?ta.value.length:ta.selectionStart,b=ta.selectionEnd==null?a:ta.selectionEnd;
-    thSync();ta.value=ta.value.slice(0,a)+'\n'+ta.value.slice(b);ta.focus();ta.setSelectionRange(a+1,a+1);ta.dispatchEvent(new Event('input',{bubbles:true}));
+    var ta=$('body'),v=ta.value,c=ta.selectionEnd==null?v.length:ta.selectionEnd,nl=v.indexOf('\n',c);
+    if(nl>=0){var e=v.indexOf('\n',nl+1);if(e<0)e=v.length;try{ta.focus();ta.setSelectionRange(e,e)}catch(x){}return} /* 다음 줄이 있으면 커서만 그 줄로 */
+    thSync();ta.value=v+'\n';try{ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)}catch(x){}ta.dispatchEvent(new Event('input',{bubbles:true}));
   });
   $('body').addEventListener('input',function(){thSync();if(P.mode!=='type')rbarUI()});
   $('body').addEventListener('compositionstart',function(){thSync();TH.comp=true});
