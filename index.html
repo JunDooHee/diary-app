@@ -130,7 +130,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="btn pri" id="btnConvert" type="button">손글씨 → 글자로 변환</button>
   </div>
   <div class="side-foot" id="syncNote"></div>
-  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 5 · 펜슬 선택 방지 + To do 손글씨</div>
+  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 6 · 펜슬 글칸 선택 방지</div>
 </aside>
 <div class="scrim" id="drawerScrim" hidden></div>
 
@@ -190,7 +190,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .inkhost,.todo-host{position:relative}
 #ink,#tink{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-user-drag:none}
 .penmode .sheet,.penmode .sheet *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-.penmode #body,.penmode #todoList{pointer-events:none}
+.penmode #body,.penmode #todoList,.penmode #lyTitle{pointer-events:none}
+#body:disabled,#lyTitle:disabled{opacity:1;-webkit-text-fill-color:var(--pink);color:var(--pink)}
+.trow input:disabled{opacity:1;-webkit-text-fill-color:currentColor}
 .penmode,body.penmode{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .penmode .stage{-webkit-user-select:none;user-select:none}
 .ly-title{font:700 26px/1.2 var(--hand);border:0;outline:0;background:transparent;color:var(--pink);flex:1;min-width:0;padding:0;margin:0 12px 0 0;border-radius:0;-webkit-appearance:none}
@@ -533,7 +535,7 @@ function buildTodos(e){
   var list=$('todoList');list.textContent='';
   e.todos.forEach(function(t,i){list.appendChild(todoRow(i,t))});
   list.appendChild(todoRow(e.todos.length,null));
-  S.todoKey=JSON.stringify(e.todos);padTodos();
+  S.todoKey=JSON.stringify(e.todos);padTodos();lockTodoInputs();
 }
 function padTodos(){fitTodo()}
 function fitTodo(){ /* 최소 8줄 + 손글씨가 있으면 그만큼 */
@@ -838,7 +840,7 @@ function updateConvertBtn(){var b=$('btnConvert');if(b)b.disabled=!(inkList('bod
 function applyMode(){
   var pen=P.mode==='pen';
   ['ink','tink'].forEach(function(id){var c=$(id);c.style.pointerEvents=pen?'auto':'none';c.style.touchAction=pen?'none':'auto'});
-  $('body').readOnly=pen;
+  $('body').disabled=pen;$('lyTitle').disabled=pen;lockTodoInputs();
   $('app').classList.toggle('penmode',pen);
   document.body.classList.toggle('penmode',pen);
   $('mdPen').className='seg-b'+(pen?' on':'');$('mdType').className='seg-b'+(pen?'':' on');
@@ -846,6 +848,7 @@ function applyMode(){
   try{if(pen){var sel=window.getSelection&&window.getSelection();if(sel&&sel.removeAllRanges)sel.removeAllRanges()}}catch(e){}
   try{localStorage.setItem('diary.ui.input',P.mode)}catch(e){}
 }
+function lockTodoInputs(){var pen=P.mode==='pen';Array.prototype.forEach.call($('todoList').querySelectorAll('input,button'),function(i){i.disabled=pen})}
 function setInput(m){P.mode=m;applyMode();if(m==='pen'){try{document.activeElement&&document.activeElement.blur()}catch(e){}}}
 function inkChanged(){
   inkOwner(true,P.layer);if(isL())touchL(S.curL);else touch(S.cur);
