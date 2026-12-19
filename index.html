@@ -49,6 +49,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <input type="password" id="pw2" autocomplete="off" aria-label="비밀번호 다시" placeholder="비밀번호 한 번 더" hidden>
     <div class="lock-msg" id="lockMsg" role="alert"></div>
     <button class="btn pri" id="lockGo" type="submit">열기</button>
+    <button type="button" class="btn" id="lockJoin" hidden style="margin-top:10px;width:100%">다른 기기에서 쓰던 일기 가져오기</button>
     <div class="lock-warn" id="lockWarn" hidden>비밀번호를 잊으면 일기를 되살릴 방법이 없어요. 꼭 기억해 두세요. 일기는 이 기기 안에서 암호로 잠겨 저장되고, 어디로도 전송되지 않아요.</div>
   </form>
 </div>
@@ -130,7 +131,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="btn pri" id="btnConvert" type="button">손글씨 → 글자로 변환</button>
   </div>
   <div class="side-foot" id="syncNote"></div>
-  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 6 · 펜슬 글칸 선택 방지</div>
+  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 8 · 기기 연동 · 가져오기</div>
 </aside>
 <div class="scrim" id="drawerScrim" hidden></div>
 
@@ -171,6 +172,8 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="btn pri" id="btnPdf" type="button">PDF 저장</button>
     <button class="btn ico" id="btnMore" type="button" aria-label="더 보기" aria-haspopup="true" style="margin-right:0">⋯</button>
     <div class="pop" id="pop" hidden>
+      <button type="button" id="btnInstall" hidden>앱으로 설치 (바탕화면·Dock)</button>
+      <button type="button" id="btnSync">기기 연동 (아이패드·맥·윈도우)</button>
       <button type="button" id="btnLock">지금 잠그기</button>
       <button type="button" id="btnBackup">백업 파일 저장</button>
       <button type="button" id="btnRestore">백업 파일 불러오기</button>
@@ -355,35 +358,42 @@ function loadVaults(){
 }
 
 /* ================= 상태 ================= */
-var S={cur:null,mode:'d',curL:null,lyrics:{},entries:{},ctx:null,q:'',timer:0,listTimer:0,chain:Promise.resolve(),busy:0,err:false,todoKey:'',libs:null,lastAct:0,hiddenAt:0,fails:0,lockUntil:0,idle:0};
+var S={cfg:{},cur:null,mode:'d',curL:null,lyrics:{},entries:{},ctx:null,q:'',timer:0,listTimer:0,chain:Promise.resolve(),busy:0,err:false,todoKey:'',libs:null,lastAct:0,hiddenAt:0,fails:0,lockUntil:0,idle:0};
 function isEmpty(e){return !e||(!(e.body||'').trim()&&!(e.ink&&e.ink.length)&&!(e.tink&&e.tink.length)&&!(e.todos||[]).some(function(t){return (t.t||'').trim()}))}
 function cleanInk(a){return Array.isArray(a)?a.filter(function(x){return x&&Array.isArray(x.p)&&x.p.length>=2}).map(function(x){return {c:String(x.c||'#2a2723'),w:+x.w||4,p:x.p.map(function(n){return +n||0})}}):[]}
-function clean(e){return {date:e.date,body:e.body||'',ink:e.ink||[],tink:e.tink||[],todos:(e.todos||[]).filter(function(t){return (t.t||'').trim()}).map(function(t){return {t:t.t,d:!!t.d}}),updated:e.updated||0}}
-function norm(r){return {date:r.date,body:typeof r.body==='string'?r.body:'',ink:cleanInk(r.ink),tink:cleanInk(r.tink),todos:Array.isArray(r.todos)?r.todos.map(function(t){return {t:String(t.t||''),d:!!t.d}}):[],updated:+r.updated||0}}
+function clean(e){return {date:e.date,body:e.body||'',del:!!e.del,ink:e.ink||[],tink:e.tink||[],todos:(e.todos||[]).filter(function(t){return (t.t||'').trim()}).map(function(t){return {t:t.t,d:!!t.d}}),updated:e.updated||0}}
+function norm(r){return {del:!!r.del,date:r.date,body:typeof r.body==='string'?r.body:'',ink:cleanInk(r.ink),tink:cleanInk(r.tink),todos:Array.isArray(r.todos)?r.todos.map(function(t){return {t:String(t.t||''),d:!!t.d}}):[],updated:+r.updated||0}}
 function ensure(d){return S.entries[d]||(S.entries[d]={date:d,body:'',ink:[],tink:[],todos:[],updated:0})}
 function lEmpty(l){return !l||(!(l.title||'').trim()&&!(l.body||'').trim()&&!(l.ink&&l.ink.length))}
-function snapshotJson(){var out={},ly={};keys(S.entries).forEach(function(k){var e=S.entries[k];if(!isEmpty(e))out[k]=clean(e)});keys(S.lyrics).forEach(function(k){var l=S.lyrics[k];if(!lEmpty(l))ly[k]={id:k,title:l.title||'',body:l.body||'',ink:l.ink||[],created:l.created||0,updated:l.updated||0}});return JSON.stringify({entries:out,lyrics:ly})}
-function loadJson(json){var o=JSON.parse(json),out={},ly={};if(o&&o.entries)keys(o.entries).forEach(function(k){if(parse(k)){var r=o.entries[k];r.date=k;out[k]=norm(r)}});if(o&&o.lyrics)keys(o.lyrics).forEach(function(k){var r=o.lyrics[k]||{};ly[k]={id:k,title:String(r.title||''),body:typeof r.body==='string'?r.body:'',ink:cleanInk(r.ink),created:+r.created||0,updated:+r.updated||0}});return {entries:out,lyrics:ly}}
+function snapshotJson(remote){
+  var out={},ly={},now=Date.now(),old=90*864e5;
+  keys(S.entries).forEach(function(k){var e=S.entries[k];if(!isEmpty(e))out[k]=clean(e);else if(e.del&&e.updated&&now-e.updated<old){var c=clean(e);c.del=true;out[k]=c}});
+  keys(S.lyrics).forEach(function(k){var l=S.lyrics[k],o={id:k,title:l.title||'',body:l.body||'',ink:l.ink||[],created:l.created||0,updated:l.updated||0};if(!lEmpty(l))ly[k]=o;else if(l.del&&l.updated&&now-l.updated<old){o.del=true;ly[k]=o}});
+  var o={entries:out,lyrics:ly};if(!remote)o.cfg=S.cfg||{};
+  return JSON.stringify(o);
+}
+function loadJson(json){var o=JSON.parse(json),out={},ly={};if(o&&o.entries)keys(o.entries).forEach(function(k){if(parse(k)){var r=o.entries[k];r.date=k;out[k]=norm(r)}});if(o&&o.lyrics)keys(o.lyrics).forEach(function(k){var r=o.lyrics[k]||{};ly[k]={id:k,del:!!r.del,title:String(r.title||''),body:typeof r.body==='string'?r.body:'',ink:cleanInk(r.ink),created:+r.created||0,updated:+r.updated||0}});return {entries:out,lyrics:ly,cfg:(o&&o.cfg)||{}}}
 
 function setStatus(){
   var st=$('status'),t=$('statusT'),s,txt;
   if(S.err){s='err';txt='저장 실패 — 다시 시도 중'}
   else if(S.busy>0||S.timer){s='saving';txt='저장 중…'}
-  else{s='ok';txt='저장됨 (이 기기)'}
+  else{s='ok';txt='저장됨'+(cfgOk()?(SY.state==='syncing'?' · 동기화 중…':SY.state==='ok'?' · 연동됨':SY.state==='offline'?' · 오프라인(나중에 맞춤)':SY.state==='off'?'':' · 연동 확인 필요'):' (이 기기)');if(cfgOk()&&(SY.state==='err'||SY.state==='pw'))s='err'}
   st.dataset.s=s;t.textContent=txt;st.title=txt;
-  $('syncNote').textContent='쓰는 대로 자동 저장돼요. 일기는 이 기기 안에서 암호로 잠겨 저장되고 밖으로 나가지 않아요. 다른 기기로 옮길 땐 ⋯ 메뉴의 "백업 파일"을 쓰세요.';
+  $('syncNote').textContent=cfgOk()?'쓰는 대로 자동 저장되고, 다른 기기와 암호로 잠긴 채로 맞춰져요.':'쓰는 대로 자동 저장돼요. 일기는 이 기기 안에서 암호로 잠겨 저장돼요. 여러 기기에서 쓰려면 ⋯ 메뉴의 "기기 연동"을 켜세요.';
 }
-function touchL(id){var l=S.lyrics[id];l.updated=Date.now();schedule();setStatus();queueList();bump()}
-function touch(d){var e=S.entries[d];e.updated=Date.now();schedule();setStatus();queueList();bump()}
+function touchL(id){var l=S.lyrics[id];l.updated=Date.now();l.del=lEmpty(l);schedule();setStatus();queueList();bump()}
+function touch(d){var e=S.entries[d];e.updated=Date.now();e.del=isEmpty(e);schedule();setStatus();queueList();bump()}
 function schedule(){clearTimeout(S.timer);S.timer=setTimeout(flush,500)}
-function flush(){
+function flush(quiet){
   clearTimeout(S.timer);S.timer=0;
   if(!S.ctx)return S.chain;
+  if(quiet!==true){SY.ver++;SY.dirty=true}
   var json=snapshotJson(),ctx=S.ctx;
   S.busy++;setStatus();
   S.chain=S.chain.then(function(){return seal(ctx,json)}).then(function(v){
     var old=VC[VK],nv=JSON.stringify(v),bak=(old&&Date.now()-(S.bakAt||0)>120000);
-    return (bak?KV.set(VKB,old):Promise.resolve()).then(function(){return KV.set(VK,nv)}).then(function(){if(bak){VC[VKB]=old;S.bakAt=Date.now()}VC[VK]=nv;S.err=false});
+    return (bak?KV.set(VKB,old):Promise.resolve()).then(function(){return KV.set(VK,nv)}).then(function(){if(bak){VC[VKB]=old;S.bakAt=Date.now()}VC[VK]=nv;S.err=false;if(quiet!==true)syncSoon()});
   }).catch(function(){S.err=true;setTimeout(schedule,10000)}).then(function(){S.busy--;setStatus()});
   return S.chain;
 }
@@ -605,7 +615,8 @@ function help(){
    'PDF 저장은 지금 보는 날짜 한 장(길면 이어지는 장도, 날짜는 같게)을 파일로 만들어요.',
    '5분 동안 아무것도 안 하면 저절로 잠겨요. 다시 열 때 비밀번호가 필요해요.',
    '아이폰·아이패드 설치: Safari로 열고 공유 버튼 ▸ "홈 화면에 추가". 맥·윈도우: 크롬/엣지 주소창 오른쪽 "설치" 버튼.',
-   '기기마다 일기가 따로 저장돼요. 옮기거나 안전하게 보관하려면 가끔 "백업 파일 저장"을 해 두세요. (백업 파일도 암호로 잠겨 있어요.)'
+   '여러 기기에서 같은 일기를 보려면 ⋯ ▸ "기기 연동"을 켜세요. 처음 한 기기에서 켠 뒤, 다른 기기에서는 첫 화면의 "다른 기기에서 쓰던 일기 가져오기"를 쓰면 돼요. 맥·윈도우는 크롬/엣지 주소창의 "설치"(또는 ⋯ ▸ 앱으로 설치)로 앱처럼 쓸 수 있고, 맥 사파리는 공유 ▸ "Dock에 추가"예요.',
+   '연동을 켜지 않으면 기기마다 일기가 따로 저장돼요. 옮기거나 안전하게 보관하려면 가끔 "백업 파일 저장"을 해 두세요. (백업 파일도 암호로 잠겨 있어요.)'
   ].forEach(function(t){var li=document.createElement('li');li.textContent=t;ul.appendChild(li)});
   dialog('사용법',[ul],[{label:'닫기',cls:'pri'}]);
 }
@@ -613,14 +624,14 @@ function askDelete(){
   if(isL()){
     var l=curLy();
     if(lEmpty(l)){dialog('지울 내용이 없어요',[para('비어 있는 가사예요.')],[{label:'닫기',cls:'pri'}]);return}
-    dialog('"'+lyTitleOf(l)+'" 가사를 지울까요?',[para('되돌릴 수 없어요.')],[{label:'취소'},{label:'지우기',cls:'dng',fn:function(){delete S.lyrics[S.curL];S.curL=null;flush();var ids=lyIds();if(ids.length)openL(ids[0]);else newLyric()}}]);
+    dialog('"'+lyTitleOf(l)+'" 가사를 지울까요?',[para('되돌릴 수 없어요.')],[{label:'취소'},{label:'지우기',cls:'dng',fn:function(){var dl=S.lyrics[S.curL];dl.title='';dl.body='';dl.ink=[];touchL(S.curL);S.curL=null;flush();var ids=lyIds();if(ids.length)openL(ids[0]);else newLyric()}}]);
     return;
   }
   var e=S.entries[S.cur];
   if(isEmpty(e)){dialog('지울 내용이 없어요',[para(longDate(S.cur)+' 페이지는 비어 있어요.')],[{label:'닫기',cls:'pri'}]);return}
   dialog(longDate(S.cur)+' 일기를 지울까요?',[para('글과 To do가 모두 사라지고 되돌릴 수 없어요.')],[
     {label:'취소'},
-    {label:'지우기',cls:'dng',fn:function(){var d=S.cur,en=ensure(d);en.body='';en.todos=[];touch(d);fillFields(true);flush();renderList()}}
+    {label:'지우기',cls:'dng',fn:function(){var d=S.cur,en=ensure(d);en.body='';en.todos=[];en.ink=[];en.tink=[];touch(d);fillFields(true);flush();renderList()}}
   ]);
 }
 function openDrawer(){$('app').classList.add('open');$('drawerScrim').hidden=false}
@@ -648,6 +659,18 @@ function doBackup(){
   }).catch(function(){dialog('백업을 못 만들었어요',[para('잠시 뒤 다시 해 보세요.')],[{label:'닫기',cls:'pri'}])});
 }
 function doRestore(text){
+  var pv=null;try{pv=JSON.parse(text)}catch(e){}
+  if(pv&&!pv.salt&&(pv.entries||pv.lyrics)){ /* 암호 없는 '가져오기 파일'(구글 문서 등에서 옮긴 일기) */
+    var L0;try{L0=loadJson(JSON.stringify(pv))}catch(e){L0=null}
+    if(L0){
+      var n0=0;
+      keys(L0.entries).forEach(function(k){var cur=S.entries[k];if(!cur||isEmpty(cur)||(L0.entries[k].updated||0)>(cur.updated||0)){S.entries[k]=L0.entries[k];n0++}});
+      keys(L0.lyrics).forEach(function(k){var cur=S.lyrics[k];if(!cur||lEmpty(cur)||(L0.lyrics[k].updated||0)>(cur.updated||0)){S.lyrics[k]=L0.lyrics[k];n0++}});
+      flush();renderList();fillFields(true);
+      dialog('가져왔어요',[para(n0+'개(일기·가사)를 가져왔어요. 이미 같은 날짜에 더 최근에 쓴 글이 있으면 그 글을 지키고 건너뛰어요.')],[{label:'닫기',cls:'pri'}]);
+      return;
+    }
+  }
   var v;try{v=JSON.parse(text);if(!v||!v.salt||(!v.ct&&!v.data))throw 0}catch(e){dialog('백업 파일이 아니에요',[para('일기장에서 저장한 백업 파일을 골라 주세요.')],[{label:'닫기',cls:'pri'}]);return}
   var inp=pwInput('백업을 만들 때의 비밀번호'),er=errBox();
   dialog('백업 불러오기',[para('백업 파일의 비밀번호를 넣어 주세요. 지금 일기와 합쳐지고, 같은 날짜는 더 최근에 쓴 쪽이 남아요.'),inp,er],[
@@ -673,7 +696,7 @@ function changePw(){
       if(a.value.length<4){er.textContent='4자 이상으로 해 주세요.';return false}
       if(a.value!==b.value){er.textContent='두 칸이 서로 달라요.';return false}
       er.textContent='바꾸는 중…';
-      newCtx(a.value).then(function(c){S.ctx=c;return flush()}).then(function(){closeDlg();dialog('바뀌었어요',[para('다음부터 새 비밀번호로 여세요.')],[{label:'닫기',cls:'pri'}])});
+      syncNow().catch(function(){}).then(function(){return newCtx(a.value)}).then(function(c){S.ctx=c;SY.force=cfgOk();return flush()}).then(function(){closeDlg();dialog('바뀌었어요',[para('다음부터 새 비밀번호로 여세요.')],[{label:'닫기',cls:'pri'}])});
       return false;
     }}
   ]);
@@ -1043,6 +1066,153 @@ function convertInk(){
   });
 }
 
+
+/* ================= 기기 연동 (암호로 잠긴 파일만 내 비공개 GitHub 저장소에 둔다) ================= */
+var SY={busy:false,p:null,again:false,ver:0,dirty:false,state:'off',msg:'',timer:0,poll:0,force:false,pending:null};
+var SYFILE='diary-vault.json';
+function cfgOk(){return !!(S.cfg&&S.cfg.sync&&S.cfg.sync.repo&&S.cfg.sync.token)}
+function ghUrl(c){return 'https://api.github.com/repos/'+c.repo+'/contents/'+SYFILE}
+function ghHead(c,raw){return {'Authorization':'Bearer '+c.token,'Accept':raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}}
+function ghGet(c){
+  return fetch(ghUrl(c),{headers:ghHead(c),cache:'no-store'}).then(function(r){
+    if(r.status===404)return {sha:null,text:null};
+    if(!r.ok)throw {status:r.status};
+    return r.json().then(function(j){
+      if(j.encoding==='base64'&&j.content)return {sha:j.sha,text:str8(unb64(j.content.replace(/\s/g,'')))};
+      return fetch(ghUrl(c),{headers:ghHead(c,true),cache:'no-store'}).then(function(r2){if(!r2.ok)throw {status:r2.status};return r2.text()}).then(function(t){return {sha:j.sha,text:t}});
+    });
+  });
+}
+function ghPut(c,text,sha){
+  var body={message:'sync',content:b64(u8(text))};if(sha)body.sha=sha;
+  var hd=ghHead(c);hd['Content-Type']='application/json';
+  return fetch(ghUrl(c),{method:'PUT',headers:hd,body:JSON.stringify(body)}).then(function(r){if(!r.ok)throw {status:r.status};return r.json()});
+}
+function ghRepoInfo(c){return fetch('https://api.github.com/repos/'+c.repo,{headers:ghHead(c),cache:'no-store'}).then(function(r){if(!r.ok)throw {status:r.status};return r.json()})}
+function openWith(ctx,v){
+  if(v.salt!==b64(ctx.salt)||v.mode!==ctx.mode)return Promise.reject(new Error('salt'));
+  if(ctx.mode==='plain')return sha256(v.salt+ctx.pw)===v.h?Promise.resolve(v.data):Promise.reject(new Error('pw'));
+  return SB.decrypt({name:'AES-GCM',iv:unb64(v.iv)},ctx.key,unb64(v.ct)).then(function(b){return str8(new Uint8Array(b))},function(){throw new Error('pw')});
+}
+function mergeIn(rem){
+  var ch=false;
+  keys(rem.entries).forEach(function(k){var l=S.entries[k],r=rem.entries[k];if(!l||(r.updated||0)>(l.updated||0)){S.entries[k]=r;ch=true}});
+  keys(rem.lyrics).forEach(function(k){var l=S.lyrics[k],r=rem.lyrics[k];if(!l||(r.updated||0)>(l.updated||0)){S.lyrics[k]=r;ch=true}});
+  return ch;
+}
+function syncRun(){
+  var c=S.cfg.sync,ver=SY.ver;
+  return ghGet(c).then(function(r){
+    var step=Promise.resolve(false);
+    if(r.text&&!SY.force){
+      var v;try{v=JSON.parse(r.text)}catch(e){throw new Error('bad')}
+      step=openWith(S.ctx,v).then(function(json){return mergeIn(loadJson(json))});
+    }
+    return step.then(function(changed){
+      if(changed){renderList();fillFields(false);flush(true)}
+      if(!r.text||SY.dirty||SY.force){
+        return seal(S.ctx,snapshotJson(true)).then(function(sv){return ghPut(c,JSON.stringify(sv),r.sha)}).then(function(){if(SY.ver===ver)SY.dirty=false;SY.force=false});
+      }
+    });
+  });
+}
+function syncNow(){
+  if(!S.ctx||!cfgOk())return Promise.resolve();
+  if(SY.busy){SY.again=true;return SY.p}
+  SY.busy=true;SY.state='syncing';setStatus();
+  var tries=0;
+  function go(){return syncRun().catch(function(e){if(e&&(e.status===409||e.status===422)&&tries++<2)return go();throw e})}
+  SY.p=go().then(function(){SY.state='ok';SY.msg=''}).catch(function(e){
+    var st=e&&e.status,m=e&&e.message;
+    if(m==='salt'||m==='pw'){SY.state='pw';SY.msg='다른 기기에서 비밀번호를 바꿨어요. 바뀐 비밀번호를 한 번 넣어 주세요.';rejoinDialog()}
+    else if(st===401||st===403){SY.state='err';SY.msg='토큰이 맞지 않거나 권한이 없어요. ⋯ ▸ 기기 연동에서 다시 넣어 주세요.'}
+    else if(st===404){SY.state='err';SY.msg='연동 저장소를 찾을 수 없어요. 저장소 이름과 토큰 권한을 확인해 주세요.'}
+    else if(e instanceof TypeError||(typeof navigator!=='undefined'&&navigator.onLine===false)){SY.state='offline';SY.msg='인터넷에 연결되지 않았어요. 연결되면 자동으로 맞춰요.'}
+    else{SY.state='err';SY.msg='연동 중 문제가 생겼어요. 잠시 뒤 다시 시도해요.'}
+  }).then(function(){SY.busy=false;setStatus();if(SY.again){SY.again=false;syncSoon()}});
+  return SY.p;
+}
+function syncSoon(){if(!cfgOk())return;clearTimeout(SY.timer);SY.timer=setTimeout(syncNow,6000)}
+function startPoll(){clearInterval(SY.poll);SY.poll=setInterval(function(){if(document.visibilityState!=='hidden')syncNow()},90000)}
+function rejoinDialog(){
+  if(SY.pending)return;SY.pending=true;
+  var inp=pwInput('바뀐 비밀번호'),er=errBox();
+  dialog('비밀번호를 다시 확인해요',[para('다른 기기에서 비밀번호를 바꿔서, 이 기기도 같은 비밀번호로 맞춰야 해요.'),inp,er],[
+    {label:'나중에',fn:function(){SY.pending=null}},
+    {label:'확인',cls:'pri',fn:function(){
+      er.textContent='확인 중…';
+      ghGet(S.cfg.sync).then(function(r){return openVault(JSON.parse(r.text),inp.value)}).then(function(r){
+        S.ctx=r.ctx;mergeIn(loadJson(r.json));SY.pending=null;renderList();fillFields(false);closeDlg();flush().then(syncNow);
+      }).catch(function(){er.textContent='비밀번호가 맞지 않아요.'});
+      return false;
+    }}
+  ]);
+}
+function repoOk(v){return /^[\w.-]+\/[\w.-]+$/.test(v)}
+function repoField(){
+  var repo=document.createElement('input');
+  repo.type='text';repo.placeholder='저장소 (예: JunDooHee/diary-data)';repo.autocomplete='off';repo.setAttribute('autocapitalize','off');
+  repo.style.cssText='width:100%;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:9px 10px;font:inherit;font-size:16px;margin-bottom:8px;min-height:42px';
+  return repo;
+}
+function cleanRepo(v){return v.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').replace(/\/$/,'')}
+function syncDialog(){
+  var er=errBox();
+  if(cfgOk()){
+    dialog('기기 연동',[
+      para('연동 중: '+S.cfg.sync.repo),
+      para(SY.state==='ok'?'상태: 잘 맞춰지고 있어요.':(SY.msg||'상태: 확인 중이에요.')),
+      para('다른 기기에서는 첫 화면의 "다른 기기에서 쓰던 일기 가져오기"에 같은 저장소·토큰·비밀번호를 넣으면 연동돼요.')
+    ],[
+      {label:'연동 끄기',cls:'dng',fn:function(){S.cfg.sync=null;SY.state='off';flush(true);setStatus()}},
+      {label:'지금 맞추기',fn:function(){syncNow().then(function(){syncDialog()});return false}},
+      {label:'닫기',cls:'pri'}
+    ]);
+    return;
+  }
+  var repo=repoField(),tok=pwInput('접근 토큰 (github_pat_…)');
+  var ul=document.createElement('ul');
+  ['GitHub에서 "비공개(Private)" 저장소를 하나 만드세요. (예: diary-data)','GitHub ▸ Settings ▸ Developer settings ▸ Fine-grained tokens에서 토큰을 만드세요. 저장소는 방금 만든 그것 하나만, 권한은 Contents: Read and write만 고르세요.','아래에 저장소 이름과 토큰을 넣으면 끝이에요.'].forEach(function(t){var li=document.createElement('li');li.textContent=t;ul.appendChild(li)});
+  dialog('기기 연동 켜기',[para('여러 기기(아이패드·맥·윈도우)에서 같은 일기를 보려면 켜세요. 올라가는 건 암호로 잠긴 파일뿐이고, 비밀번호는 어디에도 올라가지 않아요.'),ul,repo,tok,er],[
+    {label:'취소'},
+    {label:'연동 켜기',cls:'pri',fn:function(){
+      var c={repo:cleanRepo(repo.value),token:tok.value.trim()};
+      if(!repoOk(c.repo)){er.textContent='저장소는 "아이디/이름" 모양으로 적어 주세요.';return false}
+      if(!c.token){er.textContent='토큰을 넣어 주세요.';return false}
+      er.textContent='확인 중…';
+      ghRepoInfo(c).then(function(info){
+        if(!info.private&&!window.confirm('이 저장소는 공개예요. 일기는 암호로 잠겨 있어도 비공개 저장소를 권해요. 그래도 계속할까요?'))throw {status:-1};
+        S.cfg.sync=c;SY.state='syncing';return flush(true).then(function(){closeDlg();return syncNow()});
+      }).then(function(){syncDialog()}).catch(function(e){
+        if(e&&e.status===-1){er.textContent='취소했어요.';return}
+        er.textContent=(e&&(e.status===401||e.status===403))?'토큰이 맞지 않거나 권한이 없어요.':(e&&e.status===404)?'저장소를 찾을 수 없어요. 이름과 토큰의 저장소 선택을 확인해 주세요.':'연결하지 못했어요. 인터넷을 확인해 주세요.';
+      });
+      return false;
+    }}
+  ]);
+}
+function joinDialog(){ /* 새 기기: 다른 기기에서 쓰던 일기 가져오기 (잠금 화면에서) */
+  var repo=repoField(),tok=pwInput('접근 토큰 (github_pat_…)'),pw=pwInput('일기장 비밀번호 (다른 기기에서 정한 것)'),er=errBox();
+  dialog('다른 기기에서 가져오기',[para('다른 기기에서 "기기 연동"을 켠 저장소와 토큰, 그리고 그 기기의 일기장 비밀번호를 넣어 주세요.'),repo,tok,pw,er],[
+    {label:'취소'},
+    {label:'가져오기',cls:'pri',fn:function(){
+      var c={repo:cleanRepo(repo.value),token:tok.value.trim()};
+      if(!repoOk(c.repo)||!c.token||!pw.value){er.textContent='세 칸을 모두 채워 주세요.';return false}
+      er.textContent='가져오는 중…';
+      ghGet(c).then(function(r){
+        if(!r.text)throw {status:404,none:true};
+        return openVault(JSON.parse(r.text),pw.value);
+      }).then(function(r){
+        S.ctx=r.ctx;var L=loadJson(r.json);S.entries=L.entries;S.lyrics=L.lyrics;S.cfg={sync:c};SY.dirty=false;
+        return flush(true).then(function(){closeDlg();enter()});
+      }).catch(function(e){
+        er.textContent=e&&e.none?'저장소에 연동 파일이 없어요. 다른 기기에서 먼저 "기기 연동"을 켜 주세요.':(e&&e.message==='pw')?'비밀번호가 맞지 않아요.':(e&&(e.status===401||e.status===403))?'토큰이 맞지 않거나 권한이 없어요.':(e&&e.status===404)?'저장소를 찾을 수 없어요.':'가져오지 못했어요. 입력을 확인해 주세요.';
+      });
+      return false;
+    }}
+  ]);
+}
+
 /* ================= 잠금 · 시작 ================= */
 function setH(){document.documentElement.style.height=window.innerHeight+'px';document.body.style.height=window.innerHeight+'px'}
 function showLock(mode){
@@ -1051,7 +1221,7 @@ function showLock(mode){
   $('lockT').textContent=setup?'나만의 일기장 만들기':'일기장';
   $('lockP').textContent=setup?'이 기기에서 쓸 비밀번호를 정해 주세요.':'비밀번호를 넣어 주세요.';
   $('pw1').placeholder=setup?'비밀번호 (4자 이상)':'비밀번호';
-  $('pw2').hidden=!setup;$('lockWarn').hidden=!setup;
+  $('pw2').hidden=!setup;$('lockWarn').hidden=!setup;$('lockJoin').hidden=!setup;
   $('lockGo').textContent=setup?'시작하기':'열기';
   $('pw1').value='';$('pw2').value='';$('lockMsg').textContent='';
   $('lockForm').dataset.mode=setup?'setup':'unlock';
@@ -1060,8 +1230,8 @@ function showLock(mode){
 function lockNow(){
   if(!S.ctx)return;
   clearTimeout(S.idle);
-  flush().then(function(){
-    S.ctx=null;S.entries={};S.lyrics={};S.cur=null;S.curL=null;P.hist=[];P.stroke=null;P.pid=null;P.tid=null;$('body').value='';$('todoList').textContent='';$('list').textContent='';
+  flush().then(function(){return Promise.race([syncNow(),new Promise(function(r){setTimeout(r,4000)})])}).catch(function(){}).then(function(){
+    S.ctx=null;S.entries={};S.lyrics={};S.cfg={};S.cur=null;S.curL=null;P.hist=[];P.stroke=null;P.pid=null;P.tid=null;$('body').value='';$('todoList').textContent='';$('list').textContent='';
     closeDlg();$('pop').hidden=true;closeDrawer();
     showLock('unlock');
   });
@@ -1071,8 +1241,12 @@ function enter(){
   var h='';try{h=location.hash.slice(1)}catch(e){}
   try{$('app').classList.toggle('collapsed',localStorage.getItem('diary.ui.collapsed')==='1')}catch(e){}
   try{P.mode=localStorage.getItem('diary.ui.input')==='pen'?'pen':'type'}catch(e){}
+  var tc=(navigator.maxTouchPoints||0)>0||('ontouchstart' in window); /* 맥·윈도우(터치 없음)에서는 펜슬 메뉴를 숨긴다 */
+  if(!tc)P.mode='type';
+  $('penPanel').querySelector('.pen-t').hidden=!tc;$('penPanel').querySelector('.seg').hidden=!tc;if(!tc)$('penTools').hidden=true;
   applyMode();
   S.cur=parse(h)?h:today();S.mode='x';S.curL=null;setMode('d');setStatus();bump();
+  SY.state=cfgOk()?'syncing':'off';syncNow();startPoll();
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 }
 function bump(){S.lastAct=Date.now();clearTimeout(S.idle);if(S.ctx)S.idle=setTimeout(lockNow,5*60*1000)}
@@ -1083,7 +1257,7 @@ function submitLock(ev){
     if(pw.length<4){msg.textContent='4자 이상으로 해 주세요.';return}
     if(pw!==$('pw2').value){msg.textContent='두 칸이 서로 달라요.';return}
     btn.disabled=true;msg.textContent='만드는 중…';
-    newCtx(pw).then(function(c){S.ctx=c;S.entries={};S.lyrics={};return flush()}).then(function(){btn.disabled=false;enter()}).catch(function(){btn.disabled=false;msg.textContent='만들지 못했어요. 다시 해 주세요.'});
+    newCtx(pw).then(function(c){S.ctx=c;S.entries={};S.lyrics={};S.cfg={};return flush()}).then(function(){btn.disabled=false;enter()}).catch(function(){btn.disabled=false;msg.textContent='만들지 못했어요. 다시 해 주세요.'});
     return;
   }
   if(Date.now()<S.lockUntil){msg.textContent=Math.ceil((S.lockUntil-Date.now())/1000)+'초 뒤에 다시 해 주세요.';return}
@@ -1093,7 +1267,7 @@ function submitLock(ev){
     if(err&&err.message==='pw'){var b=readVault(VKB);if(b)return openVault(b,pw)}
     throw err;
   }).then(function(r){
-    S.ctx=r.ctx;var LJ=loadJson(r.json);S.entries=LJ.entries;S.lyrics=LJ.lyrics;S.fails=0;btn.disabled=false;enter();
+    S.ctx=r.ctx;var LJ=loadJson(r.json);S.entries=LJ.entries;S.lyrics=LJ.lyrics;S.cfg=LJ.cfg||{};S.fails=0;btn.disabled=false;enter();
   }).catch(function(err){
     btn.disabled=false;
     if(err&&err.message==='nocrypto'){msg.textContent='이 기기·브라우저에서는 열 수 없어요. 최신 Safari/Chrome으로 열어 주세요.';return}
@@ -1124,6 +1298,10 @@ function wire(){
   $('btnPdf').addEventListener('click',exportPdf);
   $('btnMore').addEventListener('click',function(ev){ev.stopPropagation();$('pop').hidden=!$('pop').hidden});
   document.addEventListener('click',function(ev){if(!closest(ev.target,'#pop'))$('pop').hidden=true;bump()});
+  $('lockJoin').addEventListener('click',joinDialog);
+  $('btnSync').addEventListener('click',function(){$('pop').hidden=true;syncDialog()});
+  var DI=null;window.addEventListener('beforeinstallprompt',function(ev){ev.preventDefault();DI=ev;$('btnInstall').hidden=false});
+  $('btnInstall').addEventListener('click',function(){$('pop').hidden=true;if(DI){DI.prompt();DI=null;$('btnInstall').hidden=true}});
   $('btnLock').addEventListener('click',function(){$('pop').hidden=true;lockNow()});
   $('btnBackup').addEventListener('click',function(){$('pop').hidden=true;doBackup()});
   $('btnRestore').addEventListener('click',function(){$('pop').hidden=true;$('fileIn').value='';$('fileIn').click()});
@@ -1138,6 +1316,7 @@ function wire(){
   document.addEventListener('visibilitychange',function(){
     if(document.visibilityState==='hidden'){S.hiddenAt=Date.now();flush()}
     else if(S.ctx&&S.hiddenAt&&Date.now()-S.hiddenAt>60000)lockNow();
+    else if(S.ctx)syncNow();
   });
   window.addEventListener('pagehide',flush);
   window.addEventListener('resize',function(){setH();if(S.ctx)fit()});
