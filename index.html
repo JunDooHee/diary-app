@@ -140,7 +140,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="btn pri" id="btnConvert" type="button">손글씨 → 글자로 변환</button>
   </div>
   <div class="side-foot" id="syncNote"></div>
-  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 12 · 언어 선택</div>
+  <div style="font-size:11px;color:var(--mute);text-align:center;padding:0 0 8px" id="ver">버전 13 · 정확한 변환 · 자동잠금 없음</div>
 </aside>
 <div class="scrim" id="drawerScrim" hidden></div>
 
@@ -185,6 +185,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       <button type="button" id="btnSync">기기 연동 (아이패드·맥·윈도우)</button>
       <button type="button" id="btnLock">지금 잠그기</button>
       <button type="button" id="btnBackup">백업 파일 저장</button>
+      <button type="button" id="btnOcr">정확한 글자 변환 설정 (무료)</button>
       <button type="button" id="btnGImp" hidden>구글 문서 일기 가져오기 (연동 저장소)</button>
       <button type="button" id="btnRestore">백업 파일 불러오기</button>
       <button type="button" id="btnChangePw">비밀번호 바꾸기</button>
@@ -652,9 +653,9 @@ function help(){
    '왼쪽 목록에서 날짜를 누르면 그날 페이지가 펼쳐져요. ‹ › 는 전날·다음날이에요.',
    '종이 아래쪽은 To do예요. 엔터로 다음 줄, 동그란 칸을 누르면 완료 표시가 돼요.',
    '왼쪽 메뉴 아래 "쓰기 방식"에서 ⌨ 타이핑 / ✏ 펜슬을 고르세요. 펜슬 모드에서는 쓴 글씨가 그대로 남고, 저절로 글자로 바뀌지 않아요. 펜·지우개·색·굵기·되돌리기도 거기 있어요.',
-   '손글씨를 글자로 바꾸고 싶을 때만 "손글씨 → 글자로 변환"을 누르세요. 변환할 때 한글·영어·섞임 중 고르면 그 언어로 읽어요. 손글씨는 인식이 틀릴 수 있어서, 바꾸기 전에 미리보기에서 고칠 수 있어요. 변환은 이 기기 안에서만 처리돼요.',
+   '손글씨를 글자로 바꾸고 싶을 때만 "손글씨 → 글자로 변환"을 누르세요. 변환할 때 한글·영어·섞임 중 고르면 그 언어로 읽어요. 손글씨는 인식이 틀릴 수 있어서, 바꾸기 전에 미리보기에서 고칠 수 있어요. 기본은 이 기기 안에서만 처리하고, ⋯ ▸ "정확한 글자 변환 설정"을 켜면 Google의 무료 인식으로 더 정확하게 읽어요.',
    'PDF 저장은 지금 보는 날짜 한 장(길면 이어지는 장도, 날짜는 같게)을 파일로 만들어요.',
-   '5분 동안 아무것도 안 하면 저절로 잠겨요. 다시 열 때 비밀번호가 필요해요.',
+   '저절로 잠기지 않아요. 앱을 처음 열 때(앱을 완전히 닫았다가 다시 열 때)만 비밀번호를 물어요. 바로 잠그려면 ⋯ ▸ "지금 잠그기"를 쓰세요.',
    '아이폰·아이패드 설치: Safari로 열고 공유 버튼 ▸ "홈 화면에 추가". 맥·윈도우: 크롬/엣지 주소창 오른쪽 "설치" 버튼.',
    '여러 기기에서 같은 일기를 보려면 ⋯ ▸ "기기 연동"을 켜세요. 처음 한 기기에서 켠 뒤, 다른 기기에서는 첫 화면의 "다른 기기에서 쓰던 일기 가져오기"를 쓰면 돼요. 맥·윈도우는 크롬/엣지 주소창의 "설치"(또는 ⋯ ▸ 앱으로 설치)로 앱처럼 쓸 수 있고, 맥 사파리는 공유 ▸ "Dock에 추가"예요.',
    '연동을 켜지 않으면 기기마다 일기가 따로 저장돼요. 옮기거나 안전하게 보관하려면 가끔 "백업 파일 저장"을 해 두세요. (백업 파일도 암호로 잠겨 있어요.)'
@@ -1090,19 +1091,60 @@ function recognize(ink,say,lang){
     return next();
   }).then(function(){return out.join('\n').trim()});
 }
+
+var GEM=['gemini-flash-latest','gemini-2.5-flash','gemini-2.0-flash'];
+function cloudErr(e){var st=e&&e.status;return st===400||st===403?'API 키가 맞지 않아요. ⋯ ▸ "정확한 글자 변환 설정"에서 다시 넣어 주세요.':st===429?'오늘 무료 사용량을 다 썼어요. 잠시 뒤나 내일 다시 쓰세요.':'인터넷 인식에 실패했어요.'}
+function recognizeCloud(ink,say,lang){
+  var key=S.cfg.ocr&&S.cfg.ocr.key;if(!key)return Promise.reject({status:400});
+  say('Google에서 글씨를 읽는 중…');
+  var k=1.4,cv=inkImage(ink,k,false);
+  var mw=1600;if(cv.width>mw){cv=inkImage(ink,k*mw/cv.width,false)}
+  var b64s=cv.toDataURL('image/png').split(',')[1];
+  var hint=lang==='eng'?'글씨는 영어예요.':lang==='kor'?'글씨는 한글이에요.':'글씨는 한글과 영어가 섞여 있을 수 있어요.';
+  var body=JSON.stringify({contents:[{parts:[{text:'이 이미지는 손으로 쓴 글씨예요. '+hint+' 보이는 글자를 줄바꿈까지 그대로 옮겨 적으세요. 설명이나 따옴표 없이 글자만 출력하세요. 읽을 수 없으면 빈 글자를 출력하세요.'},{inline_data:{mime_type:'image/png',data:b64s}}]}],generationConfig:{temperature:0}});
+  var i=0;
+  function tryM(){
+    var m=GEM[i++];
+    return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:body}).then(function(r){
+      if(r.status===404&&i<GEM.length)return tryM();
+      if(!r.ok)throw {status:r.status};
+      return r.json().then(function(j){var ps=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[];return ps.map(function(x){return x.text||''}).join('').replace(/^```\w*\n?|```$/g,'').trim()});
+    });
+  }
+  return tryM();
+}
+function ocrSetup(){
+  var has=S.cfg.ocr&&S.cfg.ocr.key,er=errBox(),inp=pwInput('Gemini API 키 (AIza…)');
+  var ul=document.createElement('ul');
+  ['aistudio.google.com/apikey 에 들어가 구글 계정으로 로그인해요. 카드 등록은 필요 없어요.','"Create API key"를 누르고 나온 긴 글자(AIza…)를 복사해요.','아래 칸에 붙여 넣고 "저장"을 누르면 끝이에요. 키는 이 기기의 암호 잠긴 저장소에만 들어가고 다른 기기로 올라가지 않아요. 기기마다 한 번씩 넣어요.'].forEach(function(t){var li=document.createElement('li');li.textContent=t;ul.appendChild(li)});
+  var warn=para('알아두세요: 변환할 때 손글씨 그림이 Google로 전송돼요. 무료 사용에서는 Google이 그 내용을 서비스 개선에 쓸 수 있어요. 변환 버튼을 누를 때만 전송되고, 일기 전체는 나가지 않아요. 키는 채팅에 붙여 넣지 마세요.');
+  dialog('정확한 글자 변환 (무료)',[para(has?'지금 켜져 있어요. 새 키로 바꾸거나 끌 수 있어요.':'아이패드 필기 변환만큼 정확하게 읽도록 Google Gemini의 무료 기능을 써요.'),ul,warn,inp,er],[
+    {label:'닫기'},
+    has?{label:'끄기',cls:'dng',fn:function(){S.cfg.ocr=null;flush(true)}}:{label:'취소'},
+    {label:'저장',cls:'pri',fn:function(){
+      var k=inp.value.trim();if(k.length<20){er.textContent='키를 붙여 넣어 주세요.';return false}
+      S.cfg.ocr={key:k};flush(true);return true;
+    }}
+  ].filter(function(x,i,a){return !(i===1&&!has&&false)}));
+}
 function convertInk(){
   var tg0=inkList('body').length||inkList('todo').length;
   if(!tg0){dialog('변환할 손글씨가 없어요',[para('✏ 펜슬로 먼저 글씨를 써 주세요.')],[{label:'닫기',cls:'pri'}]);return}
   var last='';try{last=localStorage.getItem('diary.ui.ocrlang')||''}catch(e){}
-  var go=function(l){try{localStorage.setItem('diary.ui.ocrlang',l)}catch(e){}closeDlg();convertInk2(l)};
-  dialog('어떤 글씨인가요?',[para('고른 언어로 읽으면 더 정확해요.')],[
+  var hasKey=!!(S.cfg.ocr&&S.cfg.ocr.key),cb=document.createElement('input');cb.type='checkbox';cb.checked=hasKey&&localStorage.getItem('diary.ui.cloud')!=='0';
+  var row=document.createElement('label');row.style.cssText='display:flex;align-items:center;margin:6px 0 4px;font-size:14.5px';cb.style.cssText='width:22px;height:22px;margin-right:8px';row.appendChild(cb);
+  row.appendChild(document.createTextNode(hasKey?'☁ 정확하게 읽기 (Google Gemini · 글씨 그림이 Google로 전송돼요)':'☁ 정확하게 읽기 — 아직 설정 안 했어요 (체크하면 설정 창이 열려요)'));
+  var go=function(l){try{localStorage.setItem('diary.ui.ocrlang',l);if(hasKey)localStorage.setItem('diary.ui.cloud',cb.checked?'1':'0')}catch(e){}
+    if(!hasKey&&cb.checked){closeDlg();ocrSetup();return}
+    closeDlg();convertInk2(l,hasKey&&cb.checked)};
+  dialog('어떤 글씨인가요?',[para('고른 언어로 읽으면 더 정확해요.'),row],[
     {label:'취소'},
     {label:'🇺🇸 영어',cls:last==='eng'?'pri':'',fn:function(){go('eng');return false}},
     {label:'🇰🇷 한글',cls:last==='kor'?'pri':'',fn:function(){go('kor');return false}},
     {label:'한글+영어 섞임',cls:(last==='mix'||!last)?'pri':'',fn:function(){go('mix');return false}}
   ]);
 }
-function convertInk2(lang){
+function convertInk2(lang,cloud){
   var tg=[],bi=inkList('body').slice(),ti=inkList('todo').slice();
   if(bi.length)tg.push({k:'body',ink:bi,label:isL()?'가사':'본문'});
   if(ti.length)tg.push({k:'todo',ink:ti,label:'할 일 (한 줄 = 한 항목)'});
@@ -1113,13 +1155,14 @@ function convertInk2(lang){
   var chain=Promise.resolve();
   tg.forEach(function(t,i){chain=chain.then(function(){
     if(P.tok!==tok)return;
-    return recognize(t.ink,function(m){if(P.tok===tok)msg.textContent=(tg.length>1?t.label.split(' ')[0]+' · ':'')+m},lang).then(function(x){t.text=x});
+    var say=function(m){if(P.tok===tok)msg.textContent=(tg.length>1?t.label.split(' ')[0]+' · ':'')+m};
+    return (cloud?recognizeCloud(t.ink,say,lang).catch(function(e){say('인터넷 인식이 안 돼서 이 기기에서 읽어요…');t.note=cloudErr(e);return recognize(t.ink,say,lang)}):recognize(t.ink,say,lang)).then(function(x){t.text=x});
   })});
   chain.then(function(){
     if(P.tok!==tok)return;P.tok=null;
     var found=tg.filter(function(t){return t.text});
     if(!found.length){dialog('글자를 찾지 못했어요',[para('글씨를 더 크고 또렷하게 쓰면 잘 읽어요. 손글씨는 그대로 남아 있어요.')],[{label:'닫기',cls:'pri'}]);return}
-    var nodes=[para('손글씨 글자 읽기는 완벽하지 않아요. 아래 내 글씨를 보면서 틀린 글자를 고쳐 주세요. (아이패드는 아래 칸에 펜슬로 바로 써도 돼요.)')];
+    var cn=found.filter(function(t){return t.note})[0];var nodes=cn?[para('⚠ '+cn.note)]:[];nodes.push(para('손글씨 글자 읽기는 완벽하지 않아요. 아래 내 글씨를 보면서 틀린 글자를 고쳐 주세요. (아이패드는 아래 칸에 펜슬로 바로 써도 돼요.)'));
     found.forEach(function(t){
       var lb=para(t.label);lb.style.fontWeight='700';nodes.push(lb);
       try{var im=document.createElement('img');im.src=inkImage(t.ink,1.2,true).toDataURL('image/png');im.alt='내 손글씨';im.style.cssText='max-width:100%;max-height:150px;display:block;margin:0 0 8px;border:1px solid var(--line);border-radius:8px;background:#fff';nodes.push(im)}catch(e){}
@@ -1333,7 +1376,7 @@ function enter(){
   SY.state=cfgOk()?'syncing':'off';syncNow();startPoll();
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 }
-function bump(){S.lastAct=Date.now();clearTimeout(S.idle);if(S.ctx)S.idle=setTimeout(lockNow,5*60*1000)}
+function bump(){S.lastAct=Date.now()} /* 자동 잠금 없음: 앱을 처음 열 때만 비밀번호 */
 function submitLock(ev){
   ev.preventDefault();
   var mode=$('lockForm').dataset.mode,pw=$('pw1').value,msg=$('lockMsg'),btn=$('lockGo');
@@ -1388,6 +1431,7 @@ function wire(){
   $('btnInstall').addEventListener('click',function(){$('pop').hidden=true;if(DI){DI.prompt();DI=null;$('btnInstall').hidden=true}});
   $('btnLock').addEventListener('click',function(){$('pop').hidden=true;lockNow()});
   $('btnBackup').addEventListener('click',function(){$('pop').hidden=true;doBackup()});
+  $('btnOcr').addEventListener('click',function(){$('pop').hidden=true;ocrSetup()});
   $('btnGImp').addEventListener('click',function(){
     $('pop').hidden=true;
     ghGet(S.cfg.sync,'import/gdocs-diary.json').then(function(r){
@@ -1406,7 +1450,6 @@ function wire(){
   window.addEventListener('hashchange',function(){if(!S.ctx)return;var h=location.hash.slice(1);if(parse(h)&&(h!==S.cur||isL())){S.cur=h;if(isL())setMode('d');else open(h,true)}});
   document.addEventListener('visibilitychange',function(){
     if(document.visibilityState==='hidden'){S.hiddenAt=Date.now();flush()}
-    else if(S.ctx&&S.hiddenAt&&Date.now()-S.hiddenAt>60000)lockNow();
     else if(S.ctx)syncNow();
   });
   window.addEventListener('pagehide',flush);
